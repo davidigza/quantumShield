@@ -5,9 +5,33 @@ pub fn xor_bytes(data: &[u8], key: u8) -> Vec<u8> {
         .collect()
 }
 
+pub fn espacio_claves(bits: u32) -> Option<u64> {
+    2u64.checked_pow(bits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn espacio_claves_de_cero_bits() {
+        assert_eq!(espacio_claves(0), Some(1));
+    }
+
+    #[test]
+    fn espacio_claves_de_un_byte() {
+        assert_eq!(espacio_claves(8), Some(256));
+    }
+
+    #[test]
+    fn espacio_claves_de_63_bits_cabe_en_u64() {
+        assert_eq!(espacio_claves(63), Some(1u64 << 63));
+    }
+
+    #[test]
+    fn espacio_claves_de_64_bits_supera_u64() {
+        assert_eq!(espacio_claves(64), None);
+    }
 
     #[test]
     fn test_xor_encryption() {
