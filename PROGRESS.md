@@ -36,3 +36,15 @@ Fecha de inicio: 2026-12-04.
 - [x] Implementar `espacio_claves` y comprobar el caso de cero bits (5 pruebas del workspace aprobadas).
 - [x] Añadir y ejecutar las pruebas de 8, 63 y 64 bits (8 pruebas del workspace aprobadas).
 - [x] Completar la evaluación guiada de cuatro preguntas sobre entropía, búsqueda exhaustiva y generación determinista.
+
+## Clase 003 - Aritmética modular · completada el 12 de diciembre de 2026
+
+- [x] Preparar la ficha en `lessons/003-aritmetica-modular.md`.
+- [x] Verificar las 8 pruebas previas del workspace.
+- [x] Revisar residuos y congruencias (5 de 5 congruencias correctas).
+- [x] Distinguir los cuatro métodos de suma y justificar la resta circular en u8.
+- [x] Revisar el caso de módulo cero y la conversión a u16 antes de sumar.
+- [x] Implementar suma_mod y resolver las cinco preguntas sobre conversiones y Option.
+- [x] Completar las seis pruebas de suma modular, incluido el módulo cero. Las 14 pruebas del workspace pasan.
+- [x] Completar el examen guiado con 9,75/10 y justificar por qué el residuo cabe en u8.
+- [ ] Repaso recomendado para la próxima sesión. Distinguir `as u8` de `u8::try_from(...).ok()` con un valor fuera de rango.
