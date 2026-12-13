@@ -66,3 +66,32 @@ Fecha de inicio: 2026-12-04.
 - [x] Preguntas 9 y 10 (2/2). Identificar los bucles infinitos y diseñar una prueba diferencial. Verificación temporal de 256 valores sin discrepancias.
 - [x] Examen completado el 13 de diciembre de 2026 con 8,75/10 (bloque C 3/3).
 - [x] Confirmar la hipótesis de la pregunta 3 al elegir B. Ambos factores serían mayores que √n.
+
+## Clase 005 - Funciones hash · completada el 13 de diciembre de 2026
+
+- [x] Preparar la ficha y verificar las 22 pruebas previas.
+- [x] Resolver el ejercicio del principio del palomar (5/5). Reconocer que 257 mensajes distintos garantizan una colisión en 8 bits.
+- [ ] Repasar el efecto avalancha y distinguir colisiones, preimágenes y segundas preimágenes.
+- [x] Deducir n(n−1)/2, calcular 190 parejas para 20 personas y elegir correctamente el umbral inferior a 30.
+- [x] Aplicar la paradoja a 16 bits (5/5). El umbral del 50 % se cruza con 302 mensajes bajo el modelo ideal.
+- [x] Añadir sha2 0.11.3 al laboratorio y verificar las 22 pruebas existentes.
+- [x] Diseñar la firma de resumen (5/5), justificar el tamaño fijo de salida y preparar el módulo hash con las importaciones.
+- [x] Distinguir objetivo fijo y pareja libre. Ejercicio de Grover 5/5, con tabla de costes y elección de SHA-512 para el objetivo hipotético.
+- [x] Implementar resumen y responder las cuatro preguntas de diseño. Pasan las 22 pruebas previas y una comprobación temporal de abc coincide con el vector esperado.
+- [x] Implementar a_hexadecimal y verificar temporalmente [1, 2], [18] y [0, 15, 255]. Preguntas 1 a 3 correctas.
+- [x] Identificar los 4 bytes de deadbeef y explicar por qué la codificación hexadecimal conserva la entropía. Distinguir capacidad máxima y entropía efectiva.
+- [x] Revisar las seis pruebas permanentes de SHA-256 y hexadecimal y los límites de los vectores conocidos. Pasan las 28 pruebas del workspace.
+- [x] Implementar bits_distintos y medir 124 bits para abc y abb. Revisar XOR, coste lineal, distancia manual de 4 y diferencia entre media y resultado individual. Aclarar que u8 tiene 256 valores y máximo 255.
+- [x] Resolver la tabla de índices y máscaras (9/9), incluidos los cambios de byte en 8 y 16.
+- [x] Justificar la división entera, el módulo, la cancelación de XOR y el uso de una copia independiente en cada medición (4/4).
+- [x] Ejecutar experimento_avalancha y contrastar las 24 distancias con Python. Media 128,25 bits. Repasar por qué i = 16 reproduce los 124 bits de abc frente a abb.
+- [x] Verificar las aserciones del bit 16 y las 24 mediciones. Corregir la acumulación en un único vector. Mínimo 112, máximo 148 y media 128,25. Pasan las 29 pruebas.
+- [x] Explicar None, NaN, longitud, capacidad y media final. Verificar las capacidades iniciales 0 y 24 en el entorno local.
+- [x] Calcular en Rust la varianza poblacional (53,3542 bits²) y la desviación (7,3044 bits). Verificar ambas con Python y revisar los límites del modelo ideal.
+- [x] Examen 005, bloque A (2,75/3). Revisar el dominio finito de SHA-256 y el ejemplo de contraseñas predecibles. Parejas correctas (120 y 496).
+- [x] Examen 005, pregunta 4 (1/1). Justificar la entrada prestada y la salida de longitud fija.
+- [x] Preguntas 5 y 6 completadas. Bloque B 3/3 y acumulado 5,75/6. Verificados 256 resúmenes distintos para las 256 entradas de un byte.
+- [x] Bloque C (1,75/2). Hamming 4 de tipo u32. Revisar la diferencia entre SAC e independencia y la clasificación de SipHash. Acumulado 7,5/8.
+- [x] Bloque D (1,5/2). Examen aprobado con 9/10. Las 29 pruebas del workspace pasan.
+- [x] Repaso de Grover con 64 cajas (7/7). Distinguir la escala √64 = 8 de las 6 iteraciones del primer máximo.
+- [ ] Repaso antes de la clase 006. Distinguir la esperanza de una búsqueda con solución única de la de ensayos independientes.

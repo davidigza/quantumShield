@@ -1,10 +1,9 @@
+pub mod hash;
 pub mod modular;
 pub mod primos;
 
 pub fn xor_bytes(data: &[u8], key: u8) -> Vec<u8> {
-    data.iter()
-        .map(|&byte| byte ^ key)
-        .collect()
+    data.iter().map(|&byte| byte ^ key).collect()
 }
 
 pub fn espacio_claves(bits: u32) -> Option<u64> {

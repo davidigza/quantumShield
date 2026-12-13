@@ -19,23 +19,23 @@ mod tests {
         assert_eq!(suma_mod(200, 100, 50), Some(0));
     }
 
-     #[test]
+    #[test]
     fn suma_sencilla() {
         assert_eq!(suma_mod(2, 3, 8), Some(5));
     }
-      #[test]
+    #[test]
     fn vuelta_completa() {
         assert_eq!(suma_mod(7, 1, 8), Some(0));
     }
-      #[test]
+    #[test]
     fn desbordamiento_intermedio() {
         assert_eq!(suma_mod(250, 10, 7), Some(1));
     }
-      #[test]
+    #[test]
     fn modulo_cero() {
         assert_eq!(suma_mod(10, 20, 0), None);
     }
-      #[test]
+    #[test]
     fn valores_maximos() {
         assert_eq!(suma_mod(255, 255, 255), Some(0));
     }
