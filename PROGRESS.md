@@ -47,4 +47,22 @@ Fecha de inicio: 2026-12-04.
 - [x] Implementar suma_mod y resolver las cinco preguntas sobre conversiones y Option.
 - [x] Completar las seis pruebas de suma modular, incluido el módulo cero. Las 14 pruebas del workspace pasan.
 - [x] Completar el examen guiado con 9,75/10 y justificar por qué el residuo cabe en u8.
-- [ ] Repaso recomendado para la próxima sesión. Distinguir `as u8` de `u8::try_from(...).ok()` con un valor fuera de rango.
+- [x] Distinguir `as u8` de `u8::try_from(...).ok()` con un valor fuera de rango.
+
+## Clase 004 - Números primos · completada el 13 de diciembre de 2026
+
+- [x] Guardar la ficha en `lessons/004-numeros-primos.md` y verificar las 14 pruebas previas.
+- [x] Repasar las conversiones con 260 y aclarar la sintaxis de `Option<u8>`.
+- [x] Identificar los divisores y clasificar los ocho números correctamente. Justificar por qué 1 no es primo.
+- [x] Revisar las tablas de 29 y 49, corregir 29 % 4 y reconocer cuándo terminar al encontrar un divisor.
+- [x] Declarar el módulo primos e implementar el caso n < 2 e inicializar el divisor en 2.
+- [x] Implementar el bucle con retorno anticipado e incremento del divisor. Pasan las 14 pruebas previas, que aún no cubren es_primo.
+- [x] Completar es_primo con multiplicación y comparación en u16. Compila y pasan las 14 pruebas previas.
+- [x] Revisar las ocho pruebas de es_primo y su propósito. Pasan las 22 pruebas del workspace, incluidos 49, 251 y 255.
+- [x] Revisar el bloque A del examen. Identificar 91 = 7 × 13 y explicar la igualdad para cuadrados de primos.
+- [x] Bloque A (3,5/4). Reconocer la contradicción n > n y proponer 121 = 11².
+- [x] Bloque B (2,25/3). Revisar E0384 al reasignar una variable inmutable y la cota del producto de dos u32.
+- [x] Pregunta 8 (1/1). Comparar el coste lineal y el de raíz cuadrada en el peor caso cerca de un millón. Acumulado de 6,75/8.
+- [x] Preguntas 9 y 10 (2/2). Identificar los bucles infinitos y diseñar una prueba diferencial. Verificación temporal de 256 valores sin discrepancias.
+- [x] Examen completado el 13 de diciembre de 2026 con 8,75/10 (bloque C 3/3).
+- [x] Confirmar la hipótesis de la pregunta 3 al elegir B. Ambos factores serían mayores que √n.
