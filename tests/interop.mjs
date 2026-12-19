@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
 import { initializeKem } from '../packages/sdk/dist/index.js';
-import { check } from './check.mjs';
+import { check, lifecycle } from './check.mjs';
 
 import initVectors, { run_vectors } from '../target/acvp-web/quantumshield_acvp.js';
 
@@ -60,8 +60,10 @@ async function exchange(peer) {
   assert(timingSafeEqual(decapsulate(pair.privateKey,Buffer.from(reply)),Buffer.from(secret)));
 }
 
+await assert.rejects(initializeKem(new Uint8Array([0,1,2])), WebAssembly.CompileError);
 const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);
 check(kem,vectors);
+await lifecycle(kem);
 const key = kem.generateKeyPair();
 await exchange({
   publicKey: () => key.publicKey(),
@@ -100,22 +102,50 @@ async function browserTest(engine,url) {
       await acvp.default();
       acvp.run_vectors();
       const {initializeKem} = await import('/index.js');
-      const {check} = await import('/check.mjs');
+      const {check,lifecycle} = await import('/check.mjs');
       globalThis.kem = await initializeKem();
       check(kem,vectors);
-      globalThis.key = kem.generateKeyPair();
-      await new Promise((resolve,reject) => {
+      await lifecycle(kem);
+      async function exchangeWithWorker() {
         const worker = new Worker('/worker.mjs',{type:'module'});
-        const timer = setTimeout(()=>reject(Error('Worker timeout')),15000);
-        worker.onerror = event => reject(Error(event.message));
-        worker.onmessage = ({ data }) => {
-          clearTimeout(timer);
+        async function send(message, bytes) {
+          let timer;
+          try {
+            return await new Promise((resolve,reject) => {
+              timer = setTimeout(() => reject(Error('Worker timeout')),15000);
+              worker.onerror = event => reject(Error(event.message));
+              worker.onmessageerror = () => reject(Error('Worker message failed'));
+              worker.onmessage = ({data}) => data.error ? reject(Error(data.error)) : resolve(data);
+              worker.postMessage(message,[bytes.buffer]);
+              if (bytes.byteLength !== 0) reject(Error('Page transfer did not detach'));
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        // Compare digests of ephemeral test secrets without moving the secrets.
+        async function compare(secret, expected) {
+          const actual = new Uint8Array(await crypto.subtle.digest('SHA-256',secret));
+          if (expected?.length !== 32 || !actual.every((b,i) => b === expected[i])) {
+            throw Error('Worker agreement failed');
+          }
+        }
+        try {
+          await kem.withKeyPair(async receiver => {
+            const publicKey = receiver.publicKey();
+            const peer = await send({vectors, publicKey},publicKey);
+            await receiver.withDecapsulation(peer.ciphertext, secret => compare(secret,peer.digest));
+            await kem.withEncapsulation(peer.publicKey, async ({ciphertext,sharedSecret}) => {
+              const reply = await send({ciphertext},ciphertext);
+              await compare(sharedSecret,reply.digest);
+            });
+          });
+        } finally {
           worker.terminate();
-          if (data === true) resolve();
-          else reject(Error(data));
-        };
-        worker.postMessage(vectors);
-      });
+        }
+      }
+      await Promise.all(Array.from({length: 2},exchangeWithWorker));
+      globalThis.key = kem.generateKeyPair();
     },vectors);
     await exchange({
       publicKey: () => page.evaluate(() => [...key.publicKey()]),
@@ -126,7 +156,7 @@ async function browserTest(engine,url) {
       },[...pk])
     });
     await page.evaluate(() => key.dispose());
-    console.log(engine.name(),browser.browser().version(),'ACVP, worker, Rust & OpenSSL OK');
+    console.log(engine.name(),browser.browser().version(),'ACVP, bidirectional workers, Rust & OpenSSL OK');
   } finally { await browser.close(); }
 }
 

@@ -1,6 +1,27 @@
 # Engineering status · 2026-12-19
 
-## Scope and baseline
+## Autonomous work · 2026-12-19
+
+On main at 6bf7ba5 the coordinator preserved the existing experimental.2 changes. This session activated a persistent objective without a numeric token cap. Runtime state belongs to the thread. No account balance is available to the agent. No commit, push, scheduled billing or permission change.
+
+* OPS-01. Codex CLI 0.177.4 rendered all six project agent names before the instructions referenced them. The work queue validates profiles, dependencies, priority order and completion gates. Four queue tests passed. The coordinator delegated separate review, QA, SDK consumer and native work and verified the results.
+* SEC-01 and CORE-01. Internal review traced the entropy and cleanup path and identified a native coverage gap. New private helpers simulate partial failures for 64-byte generation and 32-byte encapsulation requests. The public entry points still use getrandom. Seven unit tests with the demo plus the ACVP suite passed. Rebuilt SDK WASM SHA-256 remained unchanged.
+* QA-01 and WEB-01. Node, Chromium, Firefox and WebKit passed the exception and same-instance recovery test in the SDK suite, including browser workers. The installed tarball ran in Chromium via Vite under /consumer/ with the expected MIME type and byte-identical WASM. The Chrome demo and the 2,048-cycle memory test passed again. Hosted CI remains unverified.
+
+See [the queue](BACKLOG.md) for active work and external gates.
+
+## Current working tree · SDK 0.1.0-experimental.2
+
+Started from a clean main at 6bf7ba5 tracking origin/main. Changes since that revision are local. No new commit, push or publication. The historical baseline below records the previous snapshot.
+
+* [Scoped SDK](docs/decisions/0002-scoped-sdk.md) methods now clean up on success, exceptions and rejected promises. Manual methods remain available. Strict TypeScript consumer and offline package installation passed. Rejected malformed, detached and misleadingly sized public inputs. Initialization recovered after invalid WASM bytes.
+* Native and WASM builds, formatting, Clippy and rustdoc passed. Four native unit tests by default, six with QS01, plus the 80-case ACVP suite. Added checks for all 2,272 truncated key and ciphertext lengths and provider cleanup trait bounds.
+* Rebuilt SDK, demo and separate vector harness. Node and the three Playwright engines passed the ACVP run and bidirectional Rust and OpenSSL exchanges. Each browser also ran two module workers concurrently. Each lifecycle check interleaves 16 key scopes. Chrome demo regression passed.
+* Node test:lifecycle observed 1,179,648 bytes of WASM linear memory both after 128 warmup exchanges and after another 2,048 sequential exchanges. This check says nothing about JS heap growth, allocator internals or complete erasure.
+* [Dependency checks](security/README.md) passed for the locked product graph. Two duplicate-version warnings and a toolchain provenance concern are recorded there. The hosted workflow was edited but has not been run by this session.
+* Local dist/quantumshield-sdk-0.1.0-experimental.2.tgz is 29,074 bytes. SHA-256 e8ea7c455d516cc8dc8eddb50063e5a9445006a6f4bfaea9b69ec9654b82d923. The SDK WASM digest is unchanged from the earlier snapshot.
+
+## Historical baseline · SDK 0.1.0-experimental.1
 
 Started from main at 1ab0edb, clean and one existing commit ahead of origin/main. The 32 tracked paths included a two-member Cargo workspace, prototype QS01, a private npm SDK, Vite client and course material. Only the combined workspace built for wasm32 initially. The isolated core inherited wasm_js from the web crate through feature unification. Both pre-existing native tests and Chrome demo passed. No CI, external vectors, Node initializer or release policy was present.
 
@@ -36,7 +57,7 @@ Artifact SHA-256 for the local experimental tarball is 68419cca15b737b9c839a55c5
 
 ## Release blockers and next steps
 
-1. Obtain second review of the entropy wrapper, generated glue, memory lifecycle and typed API. Run dependency and license checks. cargo-audit, cargo-deny, cargo-nextest and cargo-fuzz were absent. Manual RustSec matching is partial. No complete npm advisory assessment or independent audit.
+1. Obtain second review of the entropy wrapper, generated glue, memory lifecycle and typed API. Review distribution notices, tool provenance, npm integrity, SBOM and independent audit requirements. The local automated screens cover a limited scope.
 2. Run hosted CI and validate clean installations across target runners. Test Safari, mobile, Edge, other OS/CPU pairs and downstream bundlers before any compatibility promises. Automated WebKit does not establish Safari support.
-3. Add fuzzing, resource and concurrency stress, review of timing and formal verification feasibility, browser benchmarks and repeatable artifact provenance. No exhaustive assurance claims.
+3. Expand resource and concurrency stress, add fuzzing, review of timing and formal verification feasibility, browser benchmarks and repeatable artifact provenance. No exhaustive assurance claims.
 4. Evaluate independent provider options, then choose a reviewed protocol before product encryption or hybrid features. No file encryption, signatures, key storage, anti-replay, identity or forward secrecy in the KEM. Keep deployment blocked pending applicable gates.

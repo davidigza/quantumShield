@@ -2,7 +2,7 @@
 
 Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component establishes a shared secret. It does not encrypt a file, authenticate a sender or confirm that a ciphertext was valid. Use synthetic data only. No production release, external audit or certification exists.
 
-[Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Migration](CHANGELOG.md)
+[Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Dependency checks](security/README.md) · [Migration](CHANGELOG.md)
 
 ## Local verification
 
@@ -23,6 +23,7 @@ npm run build:vectors
 npm run test:kem
 npm run test:browsers
 npm run test:package
+npm run test:lifecycle
 npm test
 ```
 
@@ -57,20 +58,17 @@ After building, run `cd packages/sdk && npm pack` and install the generated tgz 
 import { initializeKem } from '@quantumshield/sdk';
 
 const kem = await initializeKem();
-const receiver = kem.generateKeyPair();
-try {
-  const { ciphertext, sharedSecret } = kem.encapsulate(receiver.publicKey());
-  try {
-    const received = receiver.decapsulate(ciphertext);
-    try {
-      // Only a local agreement example. Never log either secret.
+await kem.withKeyPair(receiver =>
+  kem.withEncapsulation(receiver.publicKey(), ({ciphertext, sharedSecret}) =>
+    receiver.withDecapsulation(ciphertext, received => {
+      // Local agreement check with synthetic data only.
       if (!received.every((byte, i) => byte === sharedSecret[i])) {
         throw new Error('Agreement failed');
       }
-    } finally { received.fill(0); }
-  } finally { sharedSecret.fill(0); }
-} finally { receiver.dispose(); }
+    })));
 ```
+
+Each scoped helper awaits its callback and releases its key or clears its borrowed secret on completion, including failure. Await all work inside the callback. Never transfer, detach, copy or return borrowed secret buffers. Copies are outside the cleanup boundary. Calls that never settle keep the resource live. For manual ownership use `generateKeyPair()`, `encapsulate()` and `decapsulate()`. Call `dispose()` on the key and `fill(0)` on both secret arrays in finally blocks. See [SDK lifecycle decision](docs/decisions/0002-scoped-sdk.md).
 
 For Node, replace the initialization with a local module load.
 
@@ -82,7 +80,7 @@ const url = new URL(import.meta.resolve('@quantumshield/sdk/module.wasm'));
 const kem = await initializeKem(new Uint8Array(await readFile(url)));
 ```
 
-Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. KEM calls are synchronous and can throw. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See [worker smoke test](tests/worker.mjs). No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
+Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. Raw KEM calls are synchronous and can throw. The scoped helpers return promises. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See [worker smoke test](tests/worker.mjs). No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
 
 ## Previous prototype
 

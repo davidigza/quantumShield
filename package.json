@@ -10,7 +10,8 @@
     "test:browsers": "node tests/interop.mjs --browsers",
     "build:demo": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../apps/web/generated --locked --features qs01-demo && vite build apps/web",
     "test:package": "node tests/package.mjs",
-    "build:vectors": "wasm-pack build tests/acvp --target web --release --no-opt --out-dir ../../target/acvp-web --locked"
+    "build:vectors": "wasm-pack build tests/acvp --target web --release --no-opt --out-dir ../../target/acvp-web --locked",
+    "test:lifecycle": "node tests/lifecycle.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.1",

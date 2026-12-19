@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { build, preview } from 'vite';
 
 mkdirSync('target', { recursive:true });
 const cwd = mkdtempSync(resolve('target/sdk-check-'));
@@ -31,4 +32,65 @@ assert(pair.decapsulate(r.ciphertext).every((v,i)=>v===r.sharedSecret[i]));
 pair.dispose();
 `);
 execFileSync(process.execPath,['check.mjs'],{cwd,stdio:'inherit'});
+writeFileSync(cwd+'/consumer.ts',`
+import { initializeKem } from '@quantumshield/sdk';
+const kem = await initializeKem();
+const size: number = await kem.withKeyPair(receiver =>
+  kem.withEncapsulation(receiver.publicKey(), ({ciphertext, sharedSecret}) =>
+    receiver.withDecapsulation(ciphertext, async secret => {
+      if (!secret.every((v,i) => sharedSecret[i] === v)) throw Error('Agreement failed');
+      return secret.byteLength;
+    })));
+if (size !== 32) throw Error('Wrong secret length');
+const manual = kem.generateKeyPair();
+const {ciphertext, sharedSecret} = kem.encapsulate(manual.publicKey());
+manual.decapsulate(ciphertext).fill(0);
+sharedSecret.fill(0);
+manual.dispose();
+document.body.textContent = 'KEM OK';
+`);
+writeFileSync(cwd+'/tsconfig.json',JSON.stringify({
+  compilerOptions:{strict:true,target:'ES2022',module:'NodeNext',noEmit:true},
+  files:['consumer.ts']
+}));
+execFileSync(resolve('node_modules/.bin/tsc'), ['-p','.'],{cwd,stdio:'inherit'});
 console.log(pack.filename,pack.size,'bytes, clean install OK');
+
+// Build from the installed tarball under a non-root deployment path. Vite
+// must preserve wasm-bindgen's relative asset lookup without a manual URL.
+writeFileSync(cwd+'/index.html','<!doctype html><body><script type="module" src="./consumer.ts"></script>');
+const config = {root:cwd, base:'/consumer/', configFile:false, logLevel:'warn'};
+await build(config);
+const assets = resolve(cwd,'dist/assets');
+const modules = readdirSync(assets).filter(name => name.endsWith('.wasm'));
+assert.equal(modules.length,1);
+const installed = readFileSync(resolve(cwd,'node_modules/@quantumshield/sdk/dist/wasm/quantumshield_web_bg.wasm'));
+assert(readFileSync(resolve(assets,modules[0])).equals(installed), 'WASM asset differs from the installed SDK');
+console.log('Vite production build OK',modules[0]);
+
+if (process.argv.includes('--browser')) {
+  const { chromium } = await import('playwright');
+  const server = await preview({...config,preview:{host:'127.0.0.1',port:0}});
+  let browser;
+  try {
+    const url = server.resolvedUrls.local[0];
+    const wasmURL = new URL('assets/'+modules[0],url).href;
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.route('**/*', route =>
+      route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const [response] = await Promise.all([
+      page.waitForResponse(wasmURL),
+      page.goto(url),
+      page.getByText('KEM OK',{exact:true}).waitFor()
+    ]);
+    assert.equal(response.status(),200);
+    assert.match(response.headers()['content-type'], /^application\/wasm\b/i);
+    assert((await response.body()).equals(installed));
+    console.log('Chromium', browser.version(),'Vite SDK agreement and WASM delivery OK');
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+}

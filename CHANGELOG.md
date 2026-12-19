@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased · SDK 0.1.0-experimental.1
+## Unreleased · SDK 0.1.0-experimental.2
+
+* Add withKeyPair, withEncapsulation and withDecapsulation while preserving manual ownership.
+* Snapshot validated public inputs, check all Rust truncation lengths and require provider cleanup traits in tests.
+* Check scoped lifetimes in two concurrent browser workers, linear memory growth in Node and strict TypeScript consumption of the installed tarball.
+* Add dependency policy and a local OSV npm screen. No runtime dependency or wire format change.
+
+## Prior local snapshot · SDK 0.1.0-experimental.1
 
 * Introduce the raw ML-KEM-768 API, bounded TypeScript inputs and explicit disposal.
 * Fix standalone WASM entropy configuration and propagate reported random-source failures during encapsulation.

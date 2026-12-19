@@ -28,8 +28,16 @@ pub struct KeyPair(DecapsulationKey);
 impl KeyPair {
     /// Generate a fresh pair or report entropy failure.
     pub fn generate() -> Result<Self, Error> {
+        Self::generate_with(getrandom::fill)
+    }
+
+    fn generate_with(
+        fill: impl FnOnce(&mut [u8]) -> Result<(), getrandom::Error>,
+    ) -> Result<Self, Error> {
         let mut seed = Zeroizing::new(Seed::default());
-        getrandom::fill(seed.as_mut_slice()).map_err(|_| Error::Randomness)?;
+        fill(seed.as_mut_slice()).map_err(|_| Error::Randomness)?;
+        // The provider takes Seed by value. Zeroizing covers our source buffer,
+        // including partially filled inputs, but cannot erase provider copies.
         Ok(Self(DecapsulationKey::from_seed(*seed)))
     }
 
@@ -69,9 +77,16 @@ impl PublicKey {
 pub(super) fn encapsulate_fresh(
     key: &EncapsulationKey,
 ) -> Result<(Ciphertext, Zeroizing<SharedKey>), Error> {
+    encapsulate_with(key, getrandom::fill)
+}
+
+fn encapsulate_with(
+    key: &EncapsulationKey,
+    fill: impl FnOnce(&mut [u8]) -> Result<(), getrandom::Error>,
+) -> Result<(Ciphertext, Zeroizing<SharedKey>), Error> {
     // Match the provider's 32-byte input while propagating OS/Web Crypto errors.
     let mut m = Zeroizing::new(B32::default());
-    getrandom::fill(m.as_mut_slice()).map_err(|_| Error::Randomness)?;
+    fill(m.as_mut_slice()).map_err(|_| Error::Randomness)?;
     let (ct, secret) = key.encapsulate_deterministic(&m);
     Ok((ct, Zeroizing::new(secret)))
 }
@@ -79,6 +94,29 @@ pub(super) fn encapsulate_fresh(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entropy_failure_rejects_partial_inputs() {
+        fn fail_after_one_byte<const SIZE: usize>(dest: &mut [u8]) -> Result<(), getrandom::Error> {
+            assert_eq!(dest.len(), SIZE);
+            dest[0] = 0xff;
+            Err(getrandom::Error::UNSUPPORTED)
+        }
+
+        assert!(matches!(
+            KeyPair::generate_with(fail_after_one_byte::<64>),
+            Err(Error::Randomness)
+        ));
+        let pair = KeyPair::generate().unwrap();
+        let key = PublicKey::try_from(pair.public_key().as_slice()).unwrap();
+        assert!(matches!(
+            encapsulate_with(&key.0, fail_after_one_byte::<32>),
+            Err(Error::Randomness)
+        ));
+        let (ct, secret) = key.encapsulate().unwrap();
+        assert!(secret.as_bytes() == pair.decapsulate(&ct).unwrap().as_bytes());
+    }
+
     #[test]
     fn agreement_and_implicit_rejection() {
         let pair = KeyPair::generate().unwrap();
@@ -91,6 +129,35 @@ mod tests {
         assert!(secret.as_bytes() != rejected.as_bytes());
         assert!(rejected.as_bytes() == pair.decapsulate(&ct).unwrap().as_bytes());
     }
+    #[test]
+    fn provider_retains_secret_cleanup() {
+        fn requires_cleanup<T: zeroize::ZeroizeOnDrop>() {}
+        requires_cleanup::<DecapsulationKey>();
+        requires_cleanup::<Zeroizing<SharedKey>>();
+    }
+
+    #[test]
+    fn rejects_every_truncation() {
+        let pair = KeyPair::generate().unwrap();
+        let pk = pair.public_key();
+        let (ct, _) = PublicKey::try_from(pk.as_slice())
+            .unwrap()
+            .encapsulate()
+            .unwrap();
+        for end in 0..pk.len() {
+            assert!(matches!(
+                PublicKey::try_from(&pk[..end]),
+                Err(Error::InvalidKey)
+            ));
+        }
+        for end in 0..ct.len() {
+            assert!(matches!(
+                pair.decapsulate(&ct[..end]),
+                Err(Error::InvalidMessage)
+            ));
+        }
+    }
+
     #[test]
     fn malformed() {
         let pair = KeyPair::generate().unwrap();

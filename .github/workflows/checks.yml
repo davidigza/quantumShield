@@ -3,6 +3,20 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: cargo +1.100.1 install cargo-deny --version 0.22.3 --locked --root "$RUNNER_TEMP/deny"
+      - run: RUSTUP_TOOLCHAIN=1.100.1 "$RUNNER_TEMP/deny/bin/cargo-deny" --locked check
+      - run: python3 -B scripts/test_work_queue.py
+      - run: python3 -B security/test_check_npm.py
+      - run: curl --fail --silent --show-error --retry 2 -o "$RUNNER_TEMP/npm-osv.zip" https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip
+      - run: python3 security/check_npm.py "$RUNNER_TEMP/npm-osv.zip"
   native:
     strategy:
       fail-fast: false
@@ -40,7 +54,11 @@ jobs:
       - run: npm ci --no-audit --ignore-scripts
       - run: node node_modules/playwright/cli.js install --with-deps chromium firefox webkit
       - run: npm run build
+      - run: cargo fetch --locked
+      - run: python3 -B security/test_inventory.py
+      - run: python3 -B security/inventory.py
       - run: npm run build:vectors
-      - run: npm run test:package
+      - run: npm run test:package -- --browser
+      - run: npm run test:lifecycle
       - run: npm run test:browsers
       - run: npm test
