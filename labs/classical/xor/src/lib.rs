@@ -1,6 +1,7 @@
 pub mod hash;
 pub mod modular;
 pub mod primos;
+pub mod aes;
 
 pub fn xor_bytes(data: &[u8], key: u8) -> Vec<u8> {
     data.iter().map(|&byte| byte ^ key).collect()

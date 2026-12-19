@@ -94,4 +94,20 @@ Fecha de inicio: 2026-12-04.
 - [x] Bloque C (1,75/2). Hamming 4 de tipo u32. Revisar la diferencia entre SAC e independencia y la clasificación de SipHash. Acumulado 7,5/8.
 - [x] Bloque D (1,5/2). Examen aprobado con 9/10. Las 29 pruebas del workspace pasan.
 - [x] Repaso de Grover con 64 cajas (7/7). Distinguir la escala √64 = 8 de las 6 iteraciones del primer máximo.
-- [ ] Repaso antes de la clase 006. Distinguir la esperanza de una búsqueda con solución única de la de ensayos independientes.
+- [x] Repaso antes de la clase 006 (4/4). Ambas distribuciones son discretas. Posición uniforme frente a espera geométrica.
+
+## Clase 006 - AES y ChaCha20 · iniciada el 15 de diciembre de 2026
+
+- [x] Preparar lessons/006-aes-chacha20.md y verificar las 29 pruebas previas.
+- [x] Revisar bloque, clave y reversibilidad (4/4). Identificar que alterar el cifrado cambia el mensaje recuperado.
+- [x] Ejercicio 2 (4/4). Distinguir errores accidentales de sustituciones deliberadas y proponer una clave compartida para autenticar.
+- [x] Ejercicio 3 (4/4). Explicar por qué Bob también puede generar el MAC y proponer claves asimétricas para firmar.
+- [x] Ejercicio 4 (4/4). Construir el estado AES, calcular tamaños y justificar el índice 4 * c + f. Acumulado 16/16.
+- [x] Revisar a_estado, declarar el módulo y verificar las 16 posiciones. Pasan las 30 pruebas del workspace.
+- [x] Ejercicio 6 (5/5). Justificar 15, 64 y 6 ejecuciones, explicar el retorno de () y deducir n² visitas.
+- [x] Pausa del 15 de diciembre de 2026 tras la introducción a Big O. Clase 006 en curso.
+- [ ] Retomar el ejercicio 7 en labs/classical/xor/src/aes.rs. Implementar a_bloque, escribir conversion_ida_y_vuelta y revisar las cuatro preguntas antes de avanzar.
+- [ ] Predecir qué bit cambia al descifrar y razonar sobre la verificación de un MAC.
+- [ ] Estudiar nonce, contador, reutilización de flujo y autenticación.
+- [ ] Implementar aplicar en el laboratorio y ejecutar las nuevas pruebas.
+- [ ] Completar el examen y confirmar comprensión.
