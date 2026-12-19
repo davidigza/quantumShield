@@ -1,6 +1,6 @@
 # Dependency checks · 2026-12-19
 
-This is a point-in-time engineering check. It cannot certify provenance, legal compliance or the absence of vulnerabilities. The repository has no selected distribution license.
+This is a point-in-time engineering check. It cannot certify provenance, legal compliance or the absence of vulnerabilities. First-party code uses [Apache-2.0](../LICENSE). Third-party terms remain separate.
 
 ## Rust
 
@@ -12,7 +12,7 @@ target/security-tools/bin/cargo-deny --locked check
 target/security-tools/bin/cargo-deny --locked --offline check
 ```
 
-The first check fetches the RustSec database. The second uses cached data subject to the seven-day staleness limit. The checked snapshot was [5b2b7853](https://github.com/RustSec/advisory-db/tree/5b2b7853b76ff541d8c5af72de0f8b919abed179). All features, including the demo, passed advisories, bans, dependency license expressions and sources. Private workspace packages are excluded from the license check. This policy allows eligible alternatives in SPDX OR expressions. It does not select the product license or collect distribution notices.
+The first check fetches the RustSec database. The second uses cached data subject to the seven-day staleness limit. The checked snapshot was [5b2b7853](https://github.com/RustSec/advisory-db/tree/5b2b7853b76ff541d8c5af72de0f8b919abed179). All features, including the demo, passed advisories, bans, dependency license expressions and sources. The updated policy includes private workspace packages in the license check. This policy allows eligible alternatives in SPDX OR expressions. It does not select the product license or collect distribution notices.
 
 Two duplicate-version warnings remain in the full graph. The optional AES-GCM stack uses cpufeatures 0.2 and crypto-common 0.1 while the KEM graph uses 0.3 and 0.2 respectively. The default native core shows no duplicates with `cargo tree -p quantumshield-core --locked --duplicates`. Reassess on upgrades. The install of cargo-deny itself reported yanked serde, serde_core and serde_derive 1.0.229 in its own locked build. They are absent from this product lockfile. Review tool provenance and replace the tool pin when a reviewed build resolves that issue.
 
@@ -33,7 +33,7 @@ The snapshot SHA-256 was 5e0a8ed3d3238719ef2046ff8f4b889d0f1c6f7429235301caee058
 
 ## Installed npm files
 
-On macOS or Linux run `python3 -B security/test_verify_npm.py` and `python3 -B security/verify_npm.py` immediately after the locked installation with scripts disabled. The latter uses npm's configured cache. For the current flat layout it hashes each installed archive against the lockfile's SHA-512, compares the full installed package file set and contents without extracting files to disk, and checks executable symlinks. Missing mandatory packages, unexpected packages and unavailable archives fail the check. Review cache format or package layout changes before updating it.
+On macOS or Linux run `python3 -B security/test_verify_npm.py` and `python3 -B security/verify_npm.py` immediately after the locked installation with scripts disabled. The latter uses npm's configured cache. For the current flat layout it hashes each installed archive against the lockfile's SHA-512, compares the full installed package file set and contents without extracting files to disk, and checks executable symlinks. The archive-verified package.json must match the installed name, locked version and executable map. A string bin declaration uses the unscoped package name. Only relative paths inside the declaring package are accepted, with one optional leading ./ prefix. Missing mandatory packages, unexpected packages and unavailable archives fail the check. Review cache format or package layout changes before updating it.
 
 Absent optional packages are counted separately. The check excludes npm metadata and .vite at the node_modules root, file modes, package selection for other platforms and tool provenance. Review the lockfile and any updates independently. Matching bytes alone cannot establish trust.
 
@@ -52,13 +52,13 @@ The report records all locked Cargo packages and checks cached registry archives
 
 The report includes the SDK WASM and both lockfile hashes, plus npm development packages with their declared license and integrity metadata. These are resolved graph scopes, not byte-level proof that each dependency survived linking. The inventory excludes toolchain integrity, provenance and changes after verification. The npm file check runs separately. The JSON is project-specific evidence and makes no claim to SPDX or CycloneDX conformance.
 
-The same inventory command creates target/wasm-attributions.json from checksum-verified Rust archives in the normal and build graphs. This review artifact preserves the declared license expressions and the texts of detected license, notice and copyright files. New filename conventions and missing expected files require human review. Review third-party sources, code generation, toolchains and applicable obligations before packaging notices. No project license has been selected.
+The same inventory command creates target/wasm-attributions.json from checksum-verified Rust archives in the normal and build graphs. This review artifact preserves the declared license expressions and the texts of detected license, notice and copyright files. New filename conventions and missing expected files require human review. Review third-party sources, code generation, toolchains and applicable obligations before packaging notices. The SDK carries a copy of the root license. Verify any additional distribution notices separately.
 
 ## Component lists
 
 After building the SDK, run `python3 -B security/test_sbom.py` and `python3 -B security/sbom.py`. The latter derives two [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) documents from a fresh inventory.
 
-* target/wasm-build.cdx.json identifies the WASM file by hash. Components cover the locked normal and build graphs. Archive hashes refer to crates.io inputs. Local workspace crates have no registry identifier or assigned license.
+* target/wasm-build.cdx.json identifies the WASM file by hash. Components cover the locked normal and build graphs. Archive hashes refer to crates.io inputs. Local workspace crates declare Apache-2.0 and have no registry identifier.
 * target/npm-dev.cdx.json identifies package-lock.json by hash. It includes all locked development tools including other platforms. SHA-512 values come from the lock. The installed archive check is separate.
 
 These are flat build input lists. They exclude compilers, system libraries, browser binaries and validation tools. They establish neither individual linkage nor transitive dependency edges. Do not use them as a signed distribution manifest.

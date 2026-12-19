@@ -14,11 +14,28 @@ const npm = (...args) => execFileSync(process.execPath,[process.env.npm_execpath
 writeFileSync(cwd+'/package.json','{"private":true,"type":"module"}');
 const [pack] = JSON.parse(npm('pack',resolve('packages/sdk'),'--json','--offline','--ignore-scripts'));
 assert.deepEqual(pack.files.map(f=>f.path).sort(),[
-  'dist/index.d.ts','dist/index.js','dist/wasm/quantumshield_web.d.ts',
+  'LICENSE','dist/index.d.ts','dist/index.js','dist/wasm/quantumshield_web.d.ts',
   'dist/wasm/quantumshield_web.js','dist/wasm/quantumshield_web_bg.wasm',
   'dist/wasm/quantumshield_web_bg.wasm.d.ts','package.json'
 ]);
+const args = process.argv.slice(2);
+const candidateDir = args.find(arg => arg.startsWith('--candidate-dir='));
+assert(args.every(arg => arg === '--browser' || arg === candidateDir), 'Unknown consumer test option');
+if (candidateDir !== undefined) {
+  const directory = candidateDir.slice('--candidate-dir='.length);
+  assert(directory && args.filter(arg => arg === candidateDir).length === 1, 'Expected one candidate directory');
+  const candidate = readFileSync(resolve(directory, pack.filename));
+  assert(candidate.equals(readFileSync(resolve(cwd, pack.filename))), 'Consumer archive differs from candidate');
+  console.log('Consumer archive matches candidate');
+}
 npm('install','--offline','--ignore-scripts','--no-audit','--no-fund','./'+pack.filename);
+const installedRoot = resolve(cwd, 'node_modules/@quantumshield/sdk');
+for (const {path} of pack.files) {
+  assert(readFileSync(resolve(installedRoot, path)).equals(readFileSync(resolve('packages/sdk', path))),
+    'Installed SDK file differs from build: '+path);
+}
+assert.deepEqual(readFileSync(installedRoot+'/LICENSE'), readFileSync('LICENSE'));
+assert.equal(JSON.parse(readFileSync(installedRoot+'/package.json','utf8')).license, 'Apache-2.0');
 writeFileSync(cwd+'/check.mjs',`
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -123,28 +140,43 @@ assert(readFileSync(resolve(assets,modules[0])).equals(installed), 'WASM asset d
 console.log('Vite production build OK',modules[0]);
 
 if (process.argv.includes('--browser')) {
-  const { chromium } = await import('playwright');
+  const { chromium, firefox, webkit } = await import('playwright');
   const server = await preview({...config,preview:{host:'127.0.0.1',port:0}});
-  let browser;
   try {
     const url = server.resolvedUrls.local[0];
     const wasmURL = new URL('assets/'+modules[0],url).href;
-    browser = await chromium.launch();
-    const page = await browser.newPage();
-    page.setDefaultTimeout(10000);
-    await page.route('**/*', route =>
-      route.request().url().startsWith(url) ? route.continue() : route.abort());
-    const [response] = await Promise.all([
-      page.waitForResponse(wasmURL),
-      page.goto(url),
-      page.getByText('KEM OK',{exact:true}).waitFor()
-    ]);
-    assert.equal(response.status(),200);
-    assert.match(response.headers()['content-type'], /^application\/wasm\b/i);
-    assert((await response.body()).equals(installed));
-    console.log('Chromium', browser.version(),'Vite SDK agreement and WASM delivery OK');
+    for (const engine of [chromium, firefox, webkit]) {
+      const options = {};
+      if (engine === firefox && process.platform === 'darwin') {
+        const home = resolve(cwd, 'browser-home');
+        mkdirSync(home+'/Library/Application Support/Firefox/Profiles',{recursive:true});
+        mkdirSync(home+'/Library/Caches/Firefox',{recursive:true});
+        options.env = {...process.env, HOME:home, CFFIXED_USER_HOME:home};
+      }
+      let context;
+      try {
+        context = await engine.launchPersistentContext('',options);
+        const page = await context.newPage();
+        page.setDefaultTimeout(10000);
+        await page.route('**/*', route =>
+          route.request().url().startsWith(url) ? route.continue() : route.abort());
+        const [response] = await Promise.all([
+          page.waitForResponse(wasmURL),
+          page.goto(url),
+          page.getByText('KEM OK',{exact:true}).waitFor()
+        ]);
+        assert.equal(response.status(),200);
+        assert.match(response.headers()['content-type'], /^application\/wasm\b/i);
+        assert((await response.body()).equals(installed));
+        console.log(engine.name(),context.browser().version(),'Vite SDK agreement and WASM delivery OK');
+      } catch (error) {
+        console.error(engine.name(),error);
+        process.exitCode = 1;
+      } finally {
+        await context?.close();
+      }
+    }
   } finally {
-    await browser?.close();
     await server.close();
   }
 }

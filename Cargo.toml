@@ -2,3 +2,6 @@
 members = ["crates/core", "crates/web", "tests/acvp"]
 default-members = ["crates/core", "crates/web"]
 resolver = "3"
+
+[workspace.package]
+license = "Apache-2.0"

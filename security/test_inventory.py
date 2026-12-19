@@ -59,6 +59,19 @@ class InventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "LICENSE-APACHE"):
                 notice_files(archive, ("sample", "1"))
 
+    def test_missing_supplemental_notices(self):
+        for name, expected in (("rand_core", "COPYRIGHT"), ("typenum", "LICENSE"),
+                               ("unicode-ident", "LICENSE-UNICODE")):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / "fixture.crate"
+                with tarfile.open(archive, "w:gz") as package:
+                    for path in ("LICENSE-MIT", "LICENSE-APACHE"):
+                        entry = tarfile.TarInfo(f"{name}-1/{path}")
+                        entry.size = 4
+                        package.addfile(entry, BytesIO(b"test"))
+                with self.assertRaisesRegex(ValueError, f"'{expected}'"):
+                    notice_files(archive, (name, "1"))
+
     def test_scopes_and_determinism(self):
         notices, repeat = [], []
         data = report(notices)

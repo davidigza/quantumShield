@@ -1,11 +1,45 @@
 """Regression cases for the local SDK archive comparison."""
 from io import BytesIO
+from hashlib import sha256
 from pathlib import Path
+import json
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from reproduce_sdk import MEMBERS, describe, inputs, verify
+from bindgen_evidence import observe, validate_helpers
+from sdk_policy import check_package
+from reproduce_sdk import MEMBERS, check_digest, describe, inputs, verify, verify_revision
+
+
+class RevisionChecks(unittest.TestCase):
+    @patch("reproduce_sdk.subprocess.check_output")
+    def test_exact_revision_and_drift(self, git):
+        path = "crates/core/src/kem.rs"
+        tree = f"100644 blob {'a'*40}\t{path}\0".encode()
+        digest = sha256(b"source").hexdigest()
+        expected = {path: digest}
+        for manifest in (expected, {}, {**expected, "packages/sdk/src/new.ts": digest},
+                         {path: "0" * 64}):
+            git.side_effect = [b"commit\n", tree, b"source"]
+            if manifest == expected:
+                verify_revision(Path("."), "1"*40, manifest)
+            else:
+                with self.assertRaisesRegex(ValueError, "inputs differ"):
+                    verify_revision(Path("."), "1"*40, manifest)
+
+    @patch("reproduce_sdk.subprocess.check_output")
+    def test_object_types(self, git):
+        with self.assertRaisesRegex(ValueError, "full lowercase"):
+            verify_revision(Path("."), "main", {})
+        git.assert_not_called()
+        git.side_effect = [b"tree\n"]
+        with self.assertRaisesRegex(ValueError, "Expected a commit"):
+            verify_revision(Path("."), "1"*40, {})
+        git.side_effect = [b"commit\n", b"120000 blob abc\tCargo.toml\0"]
+        with self.assertRaisesRegex(ValueError, "Unexpected Git entry"):
+            verify_revision(Path("."), "1"*40, {})
 
 
 class CandidateChecks(unittest.TestCase):
@@ -13,7 +47,7 @@ class CandidateChecks(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        for name in ("Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
+        for name in ("LICENSE", "Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
                      "package-lock.json", "crates/core/Cargo.toml", "crates/web/Cargo.toml",
                      "tests/acvp/Cargo.toml", "packages/sdk/src/index.ts"):
             path = self.root / name
@@ -23,9 +57,12 @@ class CandidateChecks(unittest.TestCase):
             path = self.root / "packages/sdk" / member.removeprefix("package/")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"fixture")
+        (self.root / "Cargo.lock").write_text('[[package]]\nname="wasm-bindgen"\nversion="1.2.3"\n')
+        self.helper = {"version": "1.2.3", "sha256": sha256(b"fixture").hexdigest()}
         self.candidate = self.root / "sdk.tgz"
         self.pack()
-        self.report = {"inputs":inputs(self.root), "first":describe(self.candidate),
+        self.report = {"wasmBindgen": [self.helper, self.helper.copy()],
+                       "inputs": inputs(self.root), "first":describe(self.candidate),
                        "second":describe(self.candidate)}
 
     def pack(self, changed="", extra=()):
@@ -35,6 +72,66 @@ class CandidateChecks(unittest.TestCase):
                 member = tarfile.TarInfo(name)
                 member.size = len(data)
                 archive.addfile(member, BytesIO(data))
+
+    @patch("bindgen_evidence.subprocess.check_output")
+    def test_observed_generation(self, version):
+        helper = self.root / "tool cache/wasm-bindgen"
+        helper.parent.mkdir()
+        helper.write_bytes(b"fixture")
+        installed = {helper: self.helper["sha256"]}
+        prefix = f'[INFO  wasm_pack::child] Running "{helper}" '
+        probe = prefix + '"--version"\n'
+        module = self.root / "target/wasm32-unknown-unknown/release/quantumshield_web.wasm"
+        generation = prefix + f'"{module}" "--out-dir" "dist"\n'
+        for trace in (probe, generation * 2, generation.replace("tool cache", "other"),
+                      generation.replace("release", "debug")):
+            with self.assertRaises(ValueError):
+                observe(trace, installed, self.root)
+        version.assert_not_called()
+        version.return_value = "wasm-bindgen 1.2.3\n"
+        self.assertEqual(observe(probe + generation, installed, self.root), self.helper)
+        version.return_value = "wasm-bindgen 1.2.4"
+        with self.assertRaisesRegex(ValueError, "Cargo.lock"):
+            observe(generation, installed, self.root)
+        helper.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            observe(generation, installed, self.root)
+
+    def test_helper_evidence(self):
+        for invalid in (None, [], [self.helper], [self.helper, self.helper | {"sha256": "0"*64}],
+                        [self.helper | {"version": "2"}]*2, [self.helper | {"sha256": "x"}]*2):
+            with self.subTest(records=invalid), self.assertRaisesRegex(ValueError, "evidence"):
+                verify(self.report | {"wasmBindgen": invalid}, self.candidate, self.root)
+        del self.report["wasmBindgen"]
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            verify(self.report, self.candidate, self.root)
+        (self.root / "Cargo.lock").write_text('package=[]')
+        with self.assertRaisesRegex(ValueError, "Expected one"):
+            validate_helpers({"wasmBindgen": [self.helper]*2}, self.root)
+
+    def test_private_package_policy(self):
+        manifest = self.root / "packages/sdk/package.json"
+        valid = dict(name="@quantumshield/sdk", private=True, license="Apache-2.0")
+        manifest.write_text(json.dumps(valid))
+        check_package(self.root)
+        for field, value in (("bundleDependencies", True), ("bundledDependencies", ["dep"]),
+                             ("peerDependencies", {}), ("optionalDependencies", {"dep": "1"}),
+                             ("dependencies", {"dep": "1"}), ("scripts", {"install": "echo test"}),
+                             ("bin", "cli.js"), ("private", 1), ("license", "MIT"), ("name", "other")):
+            manifest.write_text(json.dumps(valid | {field: value}))
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check_package(self.root)
+        manifest.write_text(json.dumps(valid))
+        (manifest.parent / "LICENSE").write_text("different")
+        with self.assertRaisesRegex(ValueError, "license"):
+            check_package(self.root)
+
+    def test_reviewed_archive_digest(self):
+        actual = self.report["first"]["tgz"]
+        check_digest(actual, sha256(self.candidate.read_bytes()).hexdigest())
+        for wrong in ("", "a" * 63, "A" * 64, "g" * 64, actual + "\n", "0" * 64):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                check_digest(actual, wrong)
 
     def test_exact_and_divergent(self):
         verify(self.report, self.candidate, self.root)
@@ -53,7 +150,7 @@ class CandidateChecks(unittest.TestCase):
             verify(self.report, self.candidate, self.root)
 
     def test_tampered_files(self):
-        for name in ("package/package.json", "package/dist/wasm/quantumshield_web_bg.wasm"):
+        for name in ("package/LICENSE", "package/package.json", "package/dist/wasm/quantumshield_web_bg.wasm"):
             self.pack(changed=name)
             with self.assertRaisesRegex(ValueError, "Candidate"):
                 verify(self.report, self.candidate, self.root)

@@ -63,23 +63,41 @@ jobs:
       - run: cargo clippy --locked --workspace --target wasm32-unknown-unknown --all-features -- -D warnings
       - run: cargo install wasm-pack --version 0.15.1 --locked --root "$RUNNER_TEMP/wasm-pack"
       - run: echo "$RUNNER_TEMP/wasm-pack/bin" >> "$GITHUB_PATH"
+      - run: python3 -B scripts/test_bindgen_release.py
+      - name: Verify the Linux binding generator before staging
+        run: |
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$RUNNER_TEMP/bindgen.tar.gz" \
+            https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+          python3 -B scripts/bindgen_release.py x86_64-unknown-linux-musl "$RUNNER_TEMP/bindgen.tar.gz" \
+            --stage "$RUNNER_TEMP/verified-bindgen"
+          echo "$RUNNER_TEMP/verified-bindgen" >> "$GITHUB_PATH"
       - run: npm ci --no-audit --ignore-scripts
       - run: python3 -B security/test_verify_npm.py
       - run: python3 -B security/verify_npm.py
       - run: node node_modules/playwright/cli.js install --with-deps chromium firefox webkit
+      - run: python3 -B scripts/sdk_policy.py
       - run: npm run build
       - run: python3 -B scripts/test_reproduce_sdk.py
+      - run: python3 -B scripts/test_diagnostic.py
       - name: Compare SDK candidate with two fresh builds
         run: |
           mkdir -p target/candidate
           archive="$(cd packages/sdk && npm pack --offline --silent --ignore-scripts --pack-destination ../../target/candidate)"
-          python3 -B scripts/reproduce_sdk.py --candidate "target/candidate/$archive"
+          python3 -B scripts/reproduce_sdk.py --candidate "target/candidate/$archive" \
+            --revision "$GITHUB_SHA" \
+            --expected-sha256 43cd69ddf05ec2ebccdd0a1a1cc2c96af822961809d54027f9553549085658f3
+          python3 -B scripts/bindgen_release.py x86_64-unknown-linux-musl "$RUNNER_TEMP/bindgen.tar.gz" \
+            --report target/sdk-reproducibility.json
+          python3 -B scripts/diagnostic.py "target/candidate/$archive"
+          python3 -B security/review_bundle.py "target/candidate/$archive"
+      - run: python3 -B security/test_review_bundle.py
+      - run: npm run test:diagnostic
       - run: python3 -B security/test_inventory.py
       - run: python3 -B security/inventory.py
       - run: python3 -B security/test_sbom.py
       - run: python3 -B security/sbom.py
       - run: npm run build:vectors
-      - run: npm run test:package -- --browser
+      - run: npm run test:package -- --browser --candidate-dir=target/candidate
       - run: npm run test:lifecycle
       - run: npm run test:browsers
       - run: npm test

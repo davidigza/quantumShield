@@ -32,9 +32,37 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | PERF-02 | P3 | DONE | coordinator | REL-06 | Verify agreement before sampling, summarize five fresh native and Node runs with variability, tool versions and artifact hashes. |
 | CI-03 | P1 | DONE | coordinator | CI-02 | Enforce the local WASM lint and rustdoc warning checks in the workflow, including default and demo feature sets. Verify commands locally. |
 | OPS-03 | P2 | DONE | coordinator | - | Remove obsolete training files and their build outputs from the product worktree. Verify workspace membership and package reproducibility. |
-| CI-01 | P1 | BLOCKED | coordinator | - | Hosted runner evidence requires authorization to push or an owner-triggered run with accessible results. |
-| LEGAL-01 | P1 | BLOCKED | coordinator | - | Owner must select a license and confirm a private vulnerability reporting channel before publication. |
+| CI-01 | P1 | DONE | coordinator | - | Verify the existing Portable checks run for 7b5b689, including every native matrix job, dependency review and web job. |
+| REL-07 | P1 | DONE | coordinator | REL-03,CI-01 | Compare the local candidate's selected build inputs against the exact Git tree tested by hosted CI. Reject added, missing or different source bytes and document the scope for review. |
+| LEGAL-01 | P1 | DONE | coordinator | - | Apply owner-selected Apache-2.0 to first-party code, verify packaged terms and document the confirmed private reporting channel. |
+| AUDIT-02 | P1 | DONE | coordinator | LEGAL-01 | Prepare an internal assessment dossier, unsent request, scope, limitations, remediation and reproducible evidence for an authorized independent reviewer. |
+| WEB-02 | P1 | DONE | qs_web | QA-08 | Build an iPhone-friendly standalone SDK diagnostic with explicit run and private JSON export, bounded exchanges and module worker check. |
+| QA-09 | P1 | DONE | qs_qa | QA-08 | Test the diagnostic at phone viewport size across browser engines, validate reports and failures without publishing. |
+| REL-08 | P1 | DONE | coordinator | REL-07 | Produce a locally tested private prerelease build with a repeatable candidate verification command and explicit outstanding gates. |
+| CI-04 | P1 | BLOCKED | coordinator | REL-08 | New candidate inputs differ from 7b5b689. Await owner-provided immutable revision and matching hosted checks before promotion. |
 | AUDIT-01 | P1 | BLOCKED | coordinator | - | Independent external assessment requires an authorized reviewer and scope. No agent can self-certify. |
-| DEVICE-01 | P2 | BLOCKED | qs_web | - | Official mobile support requires real device access and recorded target results. WebKit automation alone is insufficient. |
+| DEVICE-01 | P2 | BLOCKED | qs_web | - | Confirm the Safari version for the recorded iPhone 15 Pro run on iOS 27.2.1. The RC1 report matched and all nine checks passed. |
+| PLAN-01 | P1 | DONE | coordinator | REL-08 | Record the manual QS01 result separately from RC1 and validate the remaining release and messaging queue. |
+| REL-09 | P1 | DONE | qs_security | REL-08 | Map shipped components to required notices, check advisory coverage and document unresolved provider, license and provenance gaps against the RC1 archive. |
+| AUDIT-03 | P1 | READY | coordinator | AUDIT-01 | Map each finding to a fix or documented resolution, rerun affected tests and obtain independent retest evidence for the revised build. |
+| REL-10 | P1 | READY | coordinator | CI-04,CI-05,REL-09,REL-12,AUDIT-03 | Match CI inputs, reviewed revision, SBOM and rebuilt digests. Record a release decision with any unresolved gates blocking promotion. |
+| WEB-03 | P2 | DONE | qs_web | WEB-02,QA-09 | Document Android Chrome device steps and test report validation for both successful and failed downloads without collecting device identifiers. |
+| DEVICE-02 | P2 | BLOCKED | qs_qa | WEB-03 | Obtain a physical Android run with model, OS, Chrome version, date and matching successful candidate report. |
+| STD-02 | P2 | DONE | qs_standards | STD-01 | Compare maintained messaging protocols against recipient authentication, key lifecycle, interoperability and browser requirements. Record primary sources and a recommendation or gaps. |
+| API-01 | P2 | DONE | qs_core | STD-02 | Draft a Rust and TypeScript messaging contract with bounds, errors, key ownership, migration and peer test cases. Keep QS01 experimental. |
+| API-02 | P2 | BLOCKED | qs_core | API-01 | After owner approval of protocol and public contract, implement via established providers and pass native, WASM, independent peer and negative tests. |
+| AUDIT-04 | P1 | BLOCKED | coordinator | API-02 | Obtain authorized independent review of the messaging scope and document remediation and retest against the final revision. |
+| REL-11 | P2 | READY | coordinator | REL-10,DEVICE-01,DEVICE-02,AUDIT-04 | Prepare a private 1.0.0 readiness report covering final build checks, review coverage, platform retests, migration and remaining blockers. Reserve release authorization for the owner. |
+| CI-05 | P1 | DONE | coordinator | REL-09 | Check hosted selected inputs against the checked-out revision and compare the RC1 archive against the reviewed digest. Test mismatch rejection locally. |
+| REL-12 | P1 | DONE | coordinator | REL-09 | Generate a deterministic private attribution review bundle bound to the verified candidate and test notice coverage without modifying RC1. |
+| QA-10 | P1 | DONE | qs_qa | WEB-03 | Bound report reads and reject ambiguous duplicate JSON keys at all levels. Recheck the recorded iPhone report. |
+| REL-13 | P1 | DONE | coordinator | REL-12 | Reject SDK install hooks and both bundled dependency spellings before packing. Test the metadata gate against synthetic manifests. |
+| WEB-04 | P2 | DONE | qs_web | REL-13 | Exercise the installed Vite consumer under a non-root path on Chromium, Firefox and WebKit. Match the served WASM bytes and MIME type and complete agreement on each. |
+| QA-11 | P1 | DONE | qs_qa | WEB-04 | Compare the package under consumer test with the reviewed tarball and every installed member against SDK output. Reject divergent bytes before execution. |
+| WEB-05 | P1 | DONE | qs_web | QA-10 | Reproduce the mobile ZIP with stable metadata. Detect stale files and unsafe links in the staging tree before writing, preserve user files and test repeated builds. |
+| QA-12 | P2 | DONE | qs_qa | WEB-05 | Exercise mobile diagnostic delivery under a versioned subpath and a missing module worker. Verify exported failure reports in three browser engines. |
+| SEC-05 | P1 | DONE | qs_security | REL-09 | Check installed npm package identity and executable declarations against verified package manifests. Reject ambiguous paths and cross-package executable targets. |
+| REL-14 | P1 | DONE | coordinator | REL-13 | Identify the wasm-bindgen helper actually used in local reproduction, compare its version with Cargo.lock and capture its digest. Test missing and mismatched helper evidence without changing the RC1 archive. |
+| REL-15 | P1 | ACTIVE | coordinator | REL-14 | Compare observed macOS ARM64 and expected Linux x64 wasm-bindgen helpers against upstream release archives and published digests. Document trust limits and verify mismatch rejection. |
 
 When a new finding creates work, add one concrete row, its prerequisites and a falsifiable completion check. Never treat blocked rows as passing. Keep completed IDs stable so dependent rows remain meaningful.

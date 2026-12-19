@@ -1,18 +1,53 @@
 # Engineering status · 2026-12-19
 
-## Experimental gate · local evidence only
+## Private SDK 0.1.0-rc.1 · local evaluation
+
+* REL-08. npm run candidate produced dist/quantumshield-sdk-0.1.0-rc.1.tgz (33,410 bytes). Two fresh builds matched all eight members and the archive. [Verification results and hashes](security/audit/TEST_EVIDENCE.md) refer to the uncommitted candidate. The earlier hosted run covers only its base revision. Repeat CI for the exact snapshot before release.
+* WEB-02 and QA-09. [iPhone diagnostic](docs/iphone.md) staged from the verified archive. Three report validator tests passed. A first WebKit test failed to read a blob via fetch. The final test exercises the actual download. All nine browser scenarios passed, including unavailable WASM and wrong digest.
+* DEVICE-01. The owner reported Safari on a physical iPhone 15 Pro running iOS 27.2.1. All nine checks passed. The [report verification](security/audit/TEST_EVIDENCE.md#physical-iphone) matched RC1. The Safari version remains unconfirmed.
+* AUDIT-02. [Internal review materials](security/audit/README.md) include a proposed scope, evidence, an unsent request and remediation procedure. No independent audit, distribution, signature or external handoff has occurred.
+* PLAN-01. The owner confirmed the [manual QS01 exchange and wrong-key rejection](security/audit/TEST_EVIDENCE.md#experimental-qs01-manual-exchange). The [remaining plan](ROADMAP.md#current-objective-after-010-rc1) separates KEM release checks from messaging. All six queue tests passed with python3 -B -m unittest discover -s scripts -p test_work_queue.py.
+* REL-09. [Component review](security/audit/RC1_COMPONENTS.md) completed. The archive matches both recorded builds. Five inventory tests, three component list tests, cached cargo-deny and OSV screens passed. Third-party notices and provenance remain release gates.
+* WEB-03. [Physical Android procedure](docs/android.md) prepared. Five diagnostic tests passed including malformed and failed downloads. DEVICE-02 needs a real Android report.
+* STD-02 and API-01. The [protocol comparison](docs/messaging-options.md) and [host contract draft](docs/messaging-api.md) leave service model, identity policy and provider selection open. Rust signature sketches compiled with temporary types for native and WASM. TypeScript declarations passed strict checking. Neither check implements messaging.
+* CI-05. Eight reproduction tests passed. The first sandbox build could not access the wasm-pack cache. With cache access, two fresh builds matched the reviewed archive digest and all eight members. The verifier rejected an all-zero digest and revision 7b5b689. The updated web workflow requires GITHUB_SHA and the recorded digest. Hosted execution remains pending.
+* REL-12. Five review bundle tests passed. The [private attribution bundle](security/audit/RC1_COMPONENTS.md) reproduced with 30 external inputs and 63 texts. Distribution review is open.
+* QA-10. Five diagnostic tests passed including duplicate fields in nested and root objects and the 8192-byte boundary. The original iPhone report still matches RC1.
+* REL-13. Added private package metadata checks before candidate packing and reproduction, including both bundled dependency names and scripts. All 20 script and 22 security tests passed. python3 -B scripts/candidate.py rebuilt twice with the original archive digest. npm run test:package passed.
+* WEB-04. The default browser cache lacked matching binaries. With PLAYWRIGHT_BROWSERS_PATH set per README, npm run test:package -- --browser passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Vite consumer checked agreement and WASM delivery under /consumer/.
+* QA-11. npm run test:package -- --browser --candidate-dir=dist compared the consumer tarball with RC1 before installation and matched all eight installed files. Node, strict TypeScript, Vite and three browser engines passed. A temporary archive with one extra byte failed before installation. CI uses target/candidate for this comparison.
+* WEB-05. Two invocations of python3 -B scripts/diagnostic.py with the RC1 archive produced the same 116,526-byte [mobile ZIP](docs/reproducibility.md#mobile-diagnostic-zip) with SHA-256 `4b777ef59529f1f945ab7d64013f914fe094c6d9e14792f4808586a02b5629b4`. All nine members matched the staged tree. Nine diagnostic tests passed including independent builds with reversed asset order, conflicting files, stale trees and symlinks.
+* QA-12. npm run test:diagnostic passed all 15 scenarios on Chromium, Firefox and WebKit using the project browser cache. Successful root and versioned subpath runs, missing WASM, wrong digest and missing worker cases matched expected on-screen and downloaded JSON. This uses synthetic origins on desktop.
+* SEC-05. python3 -B security/verify_npm.py matched 19 installed packages, 950 files and six executable links against locked archives and package declarations. The other 47 optional packages were absent. All 24 security tests passed, including version and executable drift and invalid path cases. No Linux installation was checked here.
+
+* REL-14. Two fresh SDK reproductions selected [the same binding generator](security/audit/RC1_COMPONENTS.md) and matched all eight RC1 files and the pinned archive. All 26 script tests and 24 security tests passed. The diagnostic ZIP and private review bundle reproduced unchanged.
+
+## Experimental gate · local and hosted evidence
 
 REL-06 reviewed the local worktree on macOS ARM64. Release remains blocked. Tests use synthetic data.
 
 | Criterion | Current evidence | Outstanding |
 | --- | --- | --- |
-| Rust and WASM | Formatting, native and WASM Clippy with warnings denied, isolated core and workspace builds, default and all-feature native tests, rustdoc with warnings denied passed. Five core unit tests, seven with the demo, two provider boundary tests and one ACVP suite. | Hosted runner results for all target platforms |
+| Rust and WASM | Formatting, native and WASM Clippy with warnings denied, isolated core and workspace builds, default and all-feature native tests, rustdoc with warnings denied passed. Five core unit tests, seven with the demo, two provider boundary tests and one ACVP suite. | Targets outside the four native jobs remain unverified. |
 | Integration | 80 pinned samples, direct native and WASM exchanges with OpenSSL, browser and Node workers, malformed input, reported entropy failures and lifecycle checks passed. | Independent review of the public interface and implementation, real devices before any mobile claims |
 | Package and measurements | Clean package install, strict TypeScript, Vite under a subpath in Chromium, archived candidate compared with two local rebuilds. Native, Node and offline browser baselines available. | Build provenance and signed artifacts |
-| Dependencies | 33 Python tests passed. Offline cargo-deny passed with two duplicate warnings. Local OSV snapshot matched no locked versions. Component lists and notice inputs generated. | Fresh advisory review at release, license and notices, validation tool provenance, private reporting channel |
-| Automation | Six project profiles, task selection and blocker reporting verified. Workflow YAML parsed locally and shell steps checked with bash -n. | CI-01 requires hosted results. Local parsing cannot validate runner behavior. |
+| Dependencies | 38 Python tests passed locally. Offline cargo-deny passed with two duplicate warnings. Local OSV snapshot matched no locked versions. Component lists and notice inputs generated. | Fresh advisory review at release, third-party notices and validation tool provenance |
+| Automation | Six project profiles, task selection and blocker reporting verified. Workflow YAML parsed locally and shell steps checked with bash -n. | All six hosted jobs passed for 7b5b689. Recheck the final candidate before release. |
 
 The KEM has no product encryption protocol. Any change to that scope needs a separate reviewed decision. Production remains outside the experimental gate and requires external assessment and remediation.
+
+## Hosted verification · 2026-12-19
+
+CI-01. [Portable checks run 50490037999](https://github.com/davidigza/quantumShield/actions/runs/50490037999) was triggered by an existing push to main at 7b5b689e0550dfde9b9b0503218038855b1ff35a. Read-only inspection of attempt 1 matched the revision, job names, runner labels and expected step names against checks.yml at that revision. GitHub reported overall success at 12:59:54 UTC. All 78 configured step executions succeeded, with ten on each native runner, eleven in dependencies and twenty-seven in web. No skipped steps were accepted. The two non-native jobs ran on Ubuntu 24.04. These results cover the named revision only. They do not establish cross-host byte identity, external audit or supported-platform guarantees.
+
+| Job | Evidence |
+| --- | --- |
+| [Ubuntu 24.04](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790461097) | Passed |
+| [Ubuntu 24.04 ARM](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790461141) | Passed |
+| [Windows 2025](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790461101) | Passed |
+| [macOS 15](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790461107) | Passed |
+| [Dependencies](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790460892) | Passed |
+| [Web](https://github.com/davidigza/quantumShield/actions/runs/50490037999/job/155790461039) | Passed |
 
 ## Autonomous work · 2026-12-19
 
@@ -20,7 +55,7 @@ On main at 6bf7ba5 the coordinator preserved the existing experimental.2 changes
 
 * OPS-01. Codex CLI 0.177.4 rendered all six project agent names before the instructions referenced them. The work queue validates profiles, dependencies, priority order and completion gates. Four queue tests passed. The coordinator delegated separate review, QA, SDK consumer and native work and verified the results.
 * SEC-01 and CORE-01. Internal review traced the entropy and cleanup path and identified a native coverage gap. New private helpers simulate partial failures for 64-byte generation and 32-byte encapsulation requests. The public entry points still use getrandom. Seven unit tests with the demo plus the ACVP suite passed. Rebuilt SDK WASM SHA-256 remained unchanged.
-* QA-01 and WEB-01. Node, Chromium, Firefox and WebKit passed the exception and same-instance recovery test in the SDK suite, including browser workers. The installed tarball ran in Chromium via Vite under /consumer/ with the expected MIME type and byte-identical WASM. The Chrome demo and the 2,048-cycle memory test passed again. Hosted CI remains unverified.
+* QA-01 and WEB-01. Node, Chromium, Firefox and WebKit passed the exception and same-instance recovery test in the SDK suite, including browser workers. The installed tarball ran in Chromium via Vite under /consumer/ with the expected MIME type and byte-identical WASM. The Chrome demo and the 2,048-cycle memory test passed again. Hosted CI was unverified at that point.
 
 * SEC-02. Internal review checked private fill functions. A 64-byte seed goes by value into the provider. Its retained d and z and private PKE key have provider cleanup. The 32-byte encapsulation input is borrowed. Partial input buffers use Zeroizing. The Web Crypto view points into WASM and returned JS secrets use separate arrays. Temporary compiler copies, transferred buffers, extra copies, stalled callbacks and forced termination remain outside cleanup guarantees.
 * QA-02. Both page-to-worker and worker-to-page transfers were verified with two concurrent workers in Chromium, Firefox and WebKit. Only public keys and encapsulations were transferred by buffer ownership. Test-only digests compared agreement without moving private handles or raw secrets.
@@ -31,15 +66,15 @@ On main at 6bf7ba5 the coordinator preserved the existing experimental.2 changes
 The worktree was subsequently observed at 0835684 tracking origin/main. The local .codex/config.toml changes and .codex/instruccions/promtps belong to the owner and are left unchanged.
 
 * REL-03. Compared the existing experimental.2 tgz with two fresh builds plus the local dist files. All seven files matched. Five regression cases passed, including altered metadata, stale source and duplicate members. See [reproduction commands](docs/reproducibility.md).
-* REL-04. Extracted 63 apparent license, copyright and notice files for 30 registry packages into target/wasm-attributions.json. Three local inventory tests passed. A notice review and owner-selected license are still needed.
+* REL-04. Extracted 63 apparent license, copyright and notice files for 30 registry packages into target/wasm-attributions.json. Three local inventory tests passed. A third-party notice review remains open.
 * QA-03. Node 24.22.0 loaded the actual installed package in two worker_threads, exchanged public inputs via a MessageChannel, compared agreement digests, checked observable disposal and exited normally. npm run test:package also passed strict type checking and Vite asset comparison.
-* CI-02. Parsed checks.yml with Ruby YAML, extracted the web comparison step, checked it with bash -n and ran the exact block with the cached wasm-bindgen on PATH. The candidate in target/candidate matched both fresh builds and all seven files. Five comparison tests passed. The isolated native test passed with the installed stable 1.100.1 toolchain. The explicit +1.100.1 alias attempted a rustup sync and could not write outside the workspace. No additional toolchain installed. Hosted results remain outstanding.
+* CI-02. Parsed checks.yml with Ruby YAML, extracted the web comparison step, checked it with bash -n and ran the exact block with the cached wasm-bindgen on PATH. The candidate in target/candidate matched both fresh builds and all seven files. Five comparison tests passed. The isolated native test passed with the installed stable 1.100.1 toolchain. The explicit +1.100.1 alias attempted a rustup sync and could not write outside the workspace. No additional toolchain installed. Hosted results are tracked under CI-01.
 
 * QA-04. Two native provider_boundary integration tests passed. They check both directions with the same RustCrypto provider, raw byte conversions and key and ciphertext error mapping. Only the test peer supplies synthetic inputs.
 * QA-05. python3 -B test-vectors/extract.py --check --offline reproduced all 80 rows from four cached, hash-verified ACVP files. SHA-256 217a52ae9efd0452fd3a5977d48bfbdf039202e39557e73741fb19f4c4f3e017. Three regression tests passed. CI checks the fixture without rewriting it.
 * QA-06. npm run test:kem and npm run test:browsers passed direct native Rust ↔ Node OpenSSL 3.5.8 exchange, the WASM suite and all three Playwright engines with two workers each. Separate processes exchanged only synthetic test data over local pipes.
 
-* SEC-03. python3 -B security/verify_npm.py checked 19 installed npm packages against SHA-512 verified cached archives, 950 package files and six executable links. The 47 absent optional packages remain unverified. Six local regression cases passed. The web workflow checks before invoking Playwright. Hosted Linux cache layout remains unverified.
+* SEC-03. python3 -B security/verify_npm.py checked 19 installed npm packages against SHA-512 verified cached archives, 950 package files and six executable links. The 47 absent optional packages remain unverified. Six local regression cases passed. The web workflow checks before invoking Playwright. The same check passed on the hosted Ubuntu web runner.
 
 * OPS-02. Six tests in scripts/test_work_queue.py passed. The coordinator now sees unresolved prerequisites and explicit blockers separately from eligible work. Broken delimiters, a missing table separator and repeated prerequisites fail validation.
 
@@ -52,21 +87,25 @@ The worktree was subsequently observed at 0835684 tracking origin/main. The loca
 
 * PERF-02. [Five native and five Node processes](benchmarks/README.md#five-process-series--2026-12-19) passed agreement before timing. The driver checked unchanged artifact hashes and recorded ranges in target/local-performance.json. Three parser and summary tests, rustfmt, focused Clippy and Node syntax checks passed. Native keygen p50 ranged from 6.875 to 21.250 µs. No speedup claim. PERF-01 remains separate.
 
-* CI-03. The workflow now installs Clippy for the web job and denies warnings in native and WASM Clippy and native rustdoc, with both default and all features. Extracted the six commands from checks.yml with Ruby YAML and ran them offline with installed Rust 1.100.1, omitting only the redundant rustup version selector. All six passed locally. No hosted execution of the changed workflow is available.
+* CI-03. The workflow now installs Clippy for the web job and denies warnings in native and WASM Clippy and native rustdoc, with both default and all features. Extracted the six commands from checks.yml with Ruby YAML and ran them offline with installed Rust 1.100.1, omitting only the redundant rustup version selector. All six passed locally. The hosted run above followed these local checks.
 
 * OPS-03. Removed 14 obsolete files and 15 associated build outputs after comparing the source files with the preserved branch. Locked Cargo metadata lists only core, web and the ACVP harness. All-feature workspace tests passed. Two clean rebuilds matched the existing seven-file experimental.2 archive byte for byte.
+
+* REL-07. The [revision comparison](docs/reproducibility.md#match-selected-inputs-to-a-reviewed-commit) matched all 16 selected build inputs to 7b5b689 and rejected the previous 0835684 revision. Two fresh builds matched the local experimental.2 archive and all seven members. Seven reproduction tests passed locally. The new comparison script postdates the hosted run. No remote artifact identity or signed provenance is claimed.
+
+* LEGAL-01. The owner selected Apache-2.0 for first-party code. GitHub returned enabled=true for private vulnerability reporting. No report was submitted. Locked all-feature workspace tests, offline cargo-deny including private workspace packages, package installation, seven reproduction tests and three component tests passed. The new local archive under target/apache-candidate contains eight members including the official license. Two rebuilds matched SHA-256 7a839a8c74357ffe477f5adcacbc32e2d2638828cd645b7051ac70542fea0f1e. This unpublished candidate supersedes the older local seven-member archive for testing and postdates hosted CI. Review third-party obligations before distribution.
 
 See [the queue](BACKLOG.md) for active work and external gates.
 
 ## Current working tree · SDK 0.1.0-experimental.2
 
-The experimental.2 work started at 6bf7ba5. The current checkout is 0835684 with additional local checks. The historical baseline below records the previous snapshot.
+The experimental.2 work started at 6bf7ba5. The checkout subsequently advanced from 0835684 to 7b5b689. The historical baseline below records the previous snapshot.
 
 * [Scoped SDK](docs/decisions/0002-scoped-sdk.md) methods now clean up on success, exceptions and rejected promises. Manual methods remain available. Strict TypeScript consumer and offline package installation passed. Rejected malformed, detached and misleadingly sized public inputs. Initialization recovered after invalid WASM bytes.
 * Native and WASM builds, formatting, Clippy and rustdoc passed. Five native unit tests by default, seven with QS01, plus two provider boundary tests and the 80-case ACVP suite. Added checks for all 2,272 truncated key and ciphertext lengths and provider cleanup trait bounds.
 * Rebuilt SDK, demo and separate vector harness. Node and the three Playwright engines passed the ACVP run and bidirectional Rust and OpenSSL exchanges. Each browser also ran two module workers concurrently. Each lifecycle check interleaves 16 key scopes. Chrome demo regression passed.
 * Node test:lifecycle observed 1,179,648 bytes of WASM linear memory both after 128 warmup exchanges and after another 2,048 sequential exchanges. This check says nothing about JS heap growth, allocator internals or complete erasure.
-* [Dependency checks](security/README.md) passed for the locked product graph. Two duplicate-version warnings and a toolchain provenance concern are recorded there. The hosted workflow was edited but has not been run by this session.
+* [Dependency checks](security/README.md) passed for the locked product graph. Two duplicate-version warnings and a toolchain provenance concern are recorded there. The hosted result is recorded under CI-01.
 * Local dist/quantumshield-sdk-0.1.0-experimental.2.tgz is 29,074 bytes. SHA-256 e8ea7c455d516cc8dc8eddb50063e5a9445006a6f4bfaea9b69ec9654b82d923. The SDK WASM digest is unchanged from the earlier snapshot.
 
 ## Historical baseline · SDK 0.1.0-experimental.1
@@ -106,6 +145,6 @@ Artifact SHA-256 for the local experimental tarball is 68419cca15b737b9c839a55c5
 ## Release blockers and next steps
 
 1. Obtain second review of the entropy wrapper, generated glue, memory lifecycle and typed API. Review distribution notices, tool provenance, optional npm packages, SBOM completeness and independent audit requirements. The local automated screens cover a limited scope.
-2. Run hosted CI and validate clean installations across target runners. Test Safari, mobile, Edge, other OS/CPU pairs and downstream bundlers before any compatibility promises. Automated WebKit does not establish Safari support.
+2. Repeat hosted CI for the final candidate and validate installations across target runners. Test Safari, mobile, Edge, other OS/CPU pairs and downstream bundlers before any compatibility promises. Automated WebKit does not establish Safari support.
 3. Expand resource checks across devices and assess timing, formal verification feasibility, browser performance and artifact provenance. No exhaustive assurance claims.
 4. Evaluate independent provider options, then choose a reviewed protocol before product encryption or hybrid features. No file encryption, signatures, key storage, anti-replay, identity or forward secrecy in the KEM. Keep deployment blocked pending applicable gates.

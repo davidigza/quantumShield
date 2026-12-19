@@ -1,0 +1,28 @@
+:root {
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #172f39;
+  background: #f3f7f6;
+  --accent: #006858;
+}
+body { margin: 0 }
+main { max-width: 32rem; margin: auto; padding: 1.5rem 5vw 3rem; overflow-wrap: anywhere }
+header { display: flex; align-items: center; gap: .55rem; font-weight: 750 }
+svg, .label { color: var(--accent) }
+.label { margin: 2rem 0 .4rem; font: bold .8rem monospace; text-transform: uppercase; letter-spacing: .08em }
+h1 { margin: 0; font-size: clamp(1.7rem, 8vw, 2.5rem); line-height: 1.1; letter-spacing: -.04em }
+p { color: #455e66 }
+section, pre { background: white; padding: 1.1rem; border: 1px solid #d5e0df; border-radius: 1rem }
+section { margin-top: 1.5rem; box-shadow: 0 .35rem 1rem #19384009 }
+strong::before { content: ""; display: inline-block; background: currentColor; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .55rem }
+[data-state=pass], [data-state=running] { color: var(--accent) }
+[data-state=fail] { color: #ac262c }
+ol { list-style: none; padding: 0; font-size: .925rem }
+li { display: flex; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-top: 1px solid #e6eceb }
+button, a { box-sizing: border-box; width: 100%; padding: .85rem; text-align: center; border-radius: .75rem; font: inherit; font-weight: 650 }
+button { border: none; color: white; background: var(--accent); cursor: pointer }
+button:disabled { background: #51666b; cursor: wait }
+a { color: var(--accent); border: 1px solid }
+a:not([hidden]) { display: block }
+:focus-visible { outline: 3px solid #1555ca; outline-offset: 3px }
+pre { white-space: pre-wrap; font-size: .85rem }
+footer { margin-top: 1.5rem; font-size: .875rem; color: #455e66 }

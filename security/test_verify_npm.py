@@ -1,13 +1,14 @@
 """Small offline fixtures for the npm archive and installation comparison."""
 from base64 import b64encode
 import hashlib
+import json
 from io import BytesIO
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
 
-from verify_npm import verify_install
+from verify_npm import package_bins, verify_install
 
 
 class InstalledPackages(unittest.TestCase):
@@ -23,18 +24,23 @@ class InstalledPackages(unittest.TestCase):
         self.link.parent.mkdir()
         self.link.symlink_to("../@scope/tool/cli.js")
 
+        self.metadata = dict(name="@scope/tool", version="1.0.0", bin="./cli.js")
+        self.manifest = self.file.with_name("package.json")
+        self.manifest.write_text(json.dumps(self.metadata))
         data = BytesIO()
         with tarfile.open(fileobj=data, mode="w:gz") as archive:
-            member = tarfile.TarInfo("package/cli.js")
-            member.size = 7
-            archive.addfile(member, BytesIO(b"fixture"))
+            for path in (self.file, self.manifest):
+                member = tarfile.TarInfo("package/" + path.name)
+                content = path.read_bytes()
+                member.size = len(content)
+                archive.addfile(member, BytesIO(content))
         digest = hashlib.sha512(data.getvalue()).digest()
         key = digest.hex()
         self.archive = self.root / "_cacache/content-v2/sha512" / key[:2] / key[2:4] / key[4:]
         self.archive.parent.mkdir(parents=True)
         self.archive.write_bytes(data.getvalue())
         self.packages = {
-            package: {"integrity": "sha512-" + b64encode(digest).decode(), "bin": {"tool": "cli.js"}},
+            package: {"version": "1.0.0", "integrity": "sha512-" + b64encode(digest).decode(), "bin": {"tool": "cli.js"}},
             "node_modules/optional": {"optional": True},
         }
 
@@ -42,10 +48,29 @@ class InstalledPackages(unittest.TestCase):
         return verify_install(self.root, self.packages, self.root)
 
     def test_absence_policy(self):
-        self.assertEqual(self.check(), (1, 1, 1, 1))
+        self.assertEqual(self.check(), (1, 2, 1, 1))
         self.packages["node_modules/optional"]["optional"] = False
         with self.assertRaisesRegex(ValueError, "Missing required"):
             self.check()
+
+    def test_lock_drift(self):
+        spec = self.packages["node_modules/@scope/tool"]
+        spec["version"] = "2.0.0"
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            self.check()
+        spec["version"] = "1.0.0"
+        spec["bin"] = {"tool": "../other/cli.js"}
+        with self.assertRaisesRegex(ValueError, "declarations differ"):
+            self.check()
+
+    def test_bin_paths(self):
+        for target in ("../other/cli.js", "./../other", "/bin/test", "C:/file",
+                       "x\\y", "x\x00y", "x//file", "./", "x/./y"):
+            with self.subTest(target=target):
+                bins = {"tool": target}
+                self.manifest.write_text(json.dumps(self.metadata | {"bin": bins}))
+                with self.assertRaisesRegex(ValueError, "Invalid executable path"):
+                    package_bins(self.file.parent, "@scope/tool", dict(version="1.0.0", bin=bins))
 
     def test_same_size_change(self):
         self.file.write_bytes(b"changed")

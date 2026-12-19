@@ -56,8 +56,10 @@ def notice_files(archive, identity):
             enforce(text.strip(), f"Empty license file for {name}")
             notices[filename] = text
     required = {"LICENSE-MIT", "LICENSE-APACHE"}
-    if name == "unicode-ident":
-        required.add("LICENSE-UNICODE")
+    extra = {"unicode-ident": "LICENSE-UNICODE", "rand_core": "COPYRIGHT",
+             "typenum": "LICENSE"}
+    if name in extra:
+        required.add(extra[name])
     enforce(required <= notices.keys(), f"Review missing licenses for {name}: {required - notices.keys()}")
     return notices
 
@@ -102,8 +104,9 @@ def report(attributions=None):
     lock = json.loads(Path("package-lock.json").read_text())
     inventory(lock)
     web = json.loads(Path("packages/sdk/package.json").read_text())
-    for field in ("dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies"):
-        enforce(not web.get(field), f"Review SDK {field}")
+    for field in ("dependencies", "optionalDependencies", "peerDependencies",
+                  "bundledDependencies", "bundleDependencies", "scripts", "bin"):
+        enforce(field not in web, f"Review SDK {field}")
     npm = [dict(path=path, version=p["version"], license=p["license"], integrity=p["integrity"],
                 scope="npm-development") for path, p in sorted(lock["packages"].items()) if path]
     wasm = Path("packages/sdk/dist/wasm/quantumshield_web_bg.wasm")

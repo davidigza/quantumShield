@@ -1,11 +1,14 @@
 {
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "wasm": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../packages/sdk/dist/wasm --locked && node -e \"require('node:fs').writeFileSync('packages/sdk/dist/wasm/.npmignore', '')\"",
     "build": "npm run wasm && tsc && npm run build:demo",
     "dev": "vite apps/web --host 127.0.0.1",
     "test": "node web-test.mjs",
+    "candidate": "npm run build && npm run build:vectors && python3 -B scripts/candidate.py && npm run test:package && npm run test:kem && npm run test:lifecycle",
+    "test:diagnostic": "node tests/diagnostic.mjs",
     "test:kem": "node tests/interop.mjs",
     "test:browsers": "node tests/interop.mjs --browsers",
     "build:demo": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../apps/web/generated --locked --features qs01-demo && vite build apps/web",

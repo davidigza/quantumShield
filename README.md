@@ -1,8 +1,14 @@
 # QuantumShield
 
+QuantumShield first-party code is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies and external fixtures retain their own terms. See [private security reporting](SECURITY.md).
+
 Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component establishes a shared secret. It does not encrypt a file, authenticate a sender or confirm that a ciphertext was valid. Use synthetic data only. No production release, external audit or certification exists.
 
 [Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Dependency checks](security/README.md) · [Reproducibility](docs/reproducibility.md) · [Migration](CHANGELOG.md)
+
+## Private candidate
+
+The SDK 0.1.0-rc.1 is for internal evaluation. [Build and compare the candidate](docs/reproducibility.md), [check Safari on iPhone](docs/iphone.md) and review the [independent assessment brief](security/audit/README.md). No external assessment has been completed.
 
 ## Local verification
 

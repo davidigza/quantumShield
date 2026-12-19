@@ -19,6 +19,28 @@ def archive_path(cache, integrity):
     return path
 
 
+def package_bins(package, name, spec):
+    # Call only after verify_files has matched the installed manifest to the archive.
+    metadata = json.loads((package / "package.json").read_bytes())
+    enforce(metadata.get("name") == name and metadata.get("version") == spec["version"],
+            f"Package identity mismatch for {name}")
+    declared = metadata.get("bin", {})
+    if isinstance(declared, str):
+        declared = {name.split("/")[-1]: declared}
+    enforce(isinstance(declared, dict), f"Invalid executable declarations for {name}")
+    normalized = {}
+    for command, path in declared.items():
+        enforce(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", command)
+                and isinstance(path, str), f"Invalid executable declaration for {name}")
+        relative = path.removeprefix("./")
+        enforce("\\" not in relative and ":" not in relative and "\x00" not in relative
+                and all(part not in ("", ".", "..") for part in relative.split("/")),
+                f"Invalid executable path for {name}")
+        normalized[command] = relative
+    enforce(normalized == spec.get("bin", {}), f"Executable declarations differ for {name}")
+    return normalized
+
+
 def verify_install(root, packages, cache):
     modules = root / "node_modules"
     enforce(modules.is_dir() and not modules.is_symlink(), "Invalid node_modules")
@@ -44,7 +66,8 @@ def verify_install(root, packages, cache):
             skipped += 1
             continue
         files += verify_files(root / path, archive_path(cache, spec["integrity"]), "package")
-        for name, target in spec.get("bin", {}).items():
+        package_name = path.removeprefix("node_modules/")
+        for name, target in package_bins(root / path, package_name, spec).items():
             enforce(name not in binaries, f"Ambiguous executable {name}")
             binaries[name] = root / path / target
 

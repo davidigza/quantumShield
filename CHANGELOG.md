@@ -1,6 +1,30 @@
 # Changelog
 
+## Private SDK 0.1.0-rc.1
+
+* Add a local candidate workflow with archive comparison, package tests and interoperability checks.
+* Stage an isolated mobile diagnostic from the verified SDK, check WASM bytes and validate the exported JSON. Physical iOS support is still unverified.
+* Prepare the independent review brief. No change to the raw ML-KEM-768 wire format.
+
 ## Unreleased engineering checks
+
+* Record the observed wasm-bindgen version and digest for each SDK reproduction.
+
+* Compare installed npm identities and executable declarations against verified package manifests. Test nested mobile deployments and worker load failures in all three browser engines.
+
+* Generate reproducible digest-named mobile ZIPs and reject unexpected files or links in the staging tree.
+
+* Match the consumer tarball and installed files before exercising the Vite SDK build in Chromium, Firefox and WebKit.
+
+* Compare hosted SDK build inputs and archive digest with the checkout and RC1 pin. Generate a private attribution review file.
+* Reject scripts, binary entry points and runtime dependency declarations before packing the private SDK.
+* Bound report imports and reject duplicate fields.
+* Require supplemental rand_core and typenum notices in the internal inventory.
+* Add Android diagnostic instructions and regression cases for private report imports.
+
+* License first-party code under Apache-2.0, include LICENSE in the SDK archive and document the GitHub private reporting channel.
+
+* Compare the SDK's selected build inputs against an explicit Git revision during local archive verification.
 
 * Measure local SDK startup and batched calls in three offline browser engines without an HTTP listener.
 

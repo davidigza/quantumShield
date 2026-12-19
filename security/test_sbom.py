@@ -23,7 +23,8 @@ class Components(unittest.TestCase):
         self.assertNotIn("aes-gcm", by_name)
         self.assertNotIn("quantumshield-acvp", by_name)
         self.assertNotIn("purl", by_name["quantumshield-core"])
-        self.assertNotIn("licenses", by_name["quantumshield-web"])
+        for name in ("quantumshield-web", "quantumshield-core"):
+            self.assertEqual(by_name[name]["licenses"], [{"expression": "Apache-2.0"}])
         self.assertIn("Unicode-3.0", by_name["unicode-ident"]["licenses"][0]["expression"])
         self.assertIn("ml-kem", by_name)
 
