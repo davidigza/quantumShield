@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuantumShield · Mensajes</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+<header><strong>◈ QuantumShield</strong><small>Rust / WebAssembly</small></header>
+<h1>Mensajes cifrados</h1>
+<p>ML-KEM-768 + AES-256-GCM · Demostración local sin auditar</p>
+<section><label for="mine">Mi clave pública</label>
+<div><input id="mine" readonly><button data-copy="mine">Copiar clave</button></div>
+<p>Comparte esta clave para recibir mensajes. Al recargar perderás la clave privada y el acceso a los mensajes de esta sesión.</p></section>
+<section>
+<label for="key">Clave pública del destinatario</label>
+<input id="key" placeholder="Pega una clave verificada en Base64" maxlength="1600">
+<label for="plain">Mensaje</label>
+<textarea id="plain" placeholder="Escribe un mensaje de prueba"></textarea>
+<div><button id="seal" disabled>Cifrar ↓</button><button id="open" disabled>Descifrar ↑</button></div>
+<label for="packet">Mensaje cifrado en Base64</label>
+<textarea id="packet" placeholder="Pega aquí el mensaje recibido" spellcheck="false"></textarea>
+<div><button data-copy="packet">Copiar cifrado</button><output role="status">Cargando…</output></div>
+</section>
+<p>Comprueba la clave del destinatario por otro canal. El cifrado no identifica al remitente. Usa solo datos de prueba.</p>
+</main><script type="module" src="./app.js"></script>
+</html>

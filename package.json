@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../packages/sdk/dist/wasm && touch packages/sdk/dist/wasm/.npmignore",
+    "build": "npm run wasm && tsc && vite build apps/web",
+    "dev": "vite apps/web --host 127.0.0.1",
+    "test": "node web-test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

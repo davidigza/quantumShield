@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target":"ES2022","lib":["ESNext","DOM"],"rootDirs":["packages/sdk/src","packages/sdk/dist"],"module":"ESNext","moduleResolution":"bundler",
+    "strict":true,"declaration":true,"rootDir":"packages/sdk/src","outDir":"packages/sdk/dist"
+  },
+  "include":["packages/sdk/src"]
+}

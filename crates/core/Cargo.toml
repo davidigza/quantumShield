@@ -4,3 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+ml-kem = {version = "0.3.8", features = ["getrandom", "zeroize"]}
+aes-gcm = {version = "0.10", default-features = false, features = ["aes", "alloc", "zeroize"]}
+getrandom = "0.4"
+zeroize = "1"
