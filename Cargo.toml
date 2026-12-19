@@ -1,4 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/web"]
+members = ["crates/core", "crates/web", "tests/acvp"]
+default-members = ["crates/core", "crates/web"]
 resolver = "3"
 exclude = ["labs/classical/xor"]

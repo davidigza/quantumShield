@@ -1,0 +1,13 @@
+[package]
+name = "quantumshield-acvp"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+ml-kem = { version = "0.3.8", features = ["zeroize"] }
+quantumshield-core = { path = "../../crates/core" }
+wasm-bindgen = "0.2"

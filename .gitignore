@@ -6,3 +6,4 @@ dist/
 .venv/
 *.pem
 *.key
+apps/web/generated/

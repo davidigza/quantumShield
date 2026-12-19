@@ -1,0 +1,31 @@
+# Provider matrix v1 · 2026-12-19
+
+Decision scope is portable ML-KEM-768. Identifiers are observed default-branch commit prefixes and author dates in 2026 from the public GitHub API. They identify research snapshots, not installed versions, endorsement or release cadence. License hints reflect metadata or linked project documentation. Multi-license trees require file-level verification. Native evidence below is macOS ARM64 only. Unknown means this review did not establish the property.
+
+| Project and evidence | Snapshot / last observed date | Implementation, integration and memory boundary | License hint | ARM64 / WASM / interop evidence and disposition |
+| --- | --- | --- | --- | --- |
+| [RustCrypto ml-kem](https://docs.rs/crate/ml-kem/0.3.8) | 10e6299b0ac9 Dec 19, installed 0.3.8 from 9bcd024f0d18 | Rust, module-lattice, SHA3/SHAKE, zeroize, no owned FFI | MIT OR Apache-2.0 | Both built and exchanged ML-KEM-768 here. Experimental selection. |
+| [OpenSSL EVP](https://docs.openssl.org/3.5/man7/EVP_PKEY-ML-KEM/) | 9f08dad1be85 Nov 10, tested 3.5.8 | C/provider via Node, ML-KEM families, native memory boundary | Apache-2.0 | ARM64 independent peer in both directions. WASM untested. |
+| [OQS liboqs](https://openquantumsafe.org/liboqs/algorithms/kem/ml-kem.html) | 1208bb3cd830 Dec 18 | C and optimized backends, additional FFI and build chain | mixed per backend | ARM64 upstream variants. Local WASM and interop unknown. Candidate reference. |
+| [PQClean](https://github.com/PQClean/PQClean) | 0586a824fc0d Aug 04 | C source collection, manual integration and memory management | per implementation | Archived. Exclude as a new maintained provider. |
+| [BoringSSL](https://github.com/google/boringssl/blob/main/include/openssl/mlkem.h) | f82522929104 Dec 17 | ML-KEM native API, C/C++ and assembly build | Apache-2.0 metadata, review notices | Local ARM64/WASM and interop unknown. API coupling risk. |
+| [AWS-LC](https://github.com/aws/aws-lc) | 1639bacf5187 Dec 19 | native crypto and FFI, review provider and build options for ML-KEM | mixed | Local ARM64/WASM and interop unknown. Native candidate. |
+| [Botan](https://botan.randombit.net/handbook/api_ref/pubkey.html) | b2ee4f186251 Dec 19 | C++ public-key interfaces, ABI and exception boundary | BSD-2-Clause | Local ARM64/WASM and interop unknown. Evaluate as independent peer. |
+| [wolfCrypt](https://www.wolfssl.com/products/wolfcrypt-post-quantum/) | e45c9bb894c6 Dec 18 | C, ML-KEM, ML-DSA and SLH-DSA, configuration-dependent | GPL-3.0 metadata, commercial review required | Local ARM64/WASM and interop unknown. Licensing gate. |
+| [CIRCL](https://pkg.go.dev/github.com/cloudflare/circl/kem/mlkem) | db2e483979aa Nov 03 | Go ML-KEM, runtime and separate build toolchain | BSD-3-Clause package | Local ARM64/WASM unknown. Independent test candidate. |
+| [libsodium](https://github.com/jedisct1/libsodium) | 5d2e7e38d661 Dec 17 | C, conventional crypto API reference. Exact ML-KEM support unverified. | review notices | Local ARM64/WASM unknown. No substitution for FIPS 203 assumed. |
+| [libcrux](https://github.com/celabshq/libcrux) | ba253df469d8 Dec 17 | Rust ML-KEM, upstream verification work. Review generated code and features. | Apache-2.0 metadata | Highest priority alternative. Reproduce proofs and test both targets before adoption. |
+| [mlkem-native](https://github.com/pq-code-package/mlkem-native) | 2ec8aa76e2db Dec 18 | C90 ML-KEM with native backends, FFI and proof toolchain | mixed | Verify exact backend and proof scope before local ARM64/WASM evaluation. |
+| [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) | 6daec8b07df8 Dec 15 | TS ML-KEM and signatures, JS GC and JIT boundary | MIT | Potential test peer. Excluded as a second runtime implementation. |
+
+## Assurance and dependency evidence
+
+For every row except where explicitly documented, version-specific public audit coverage, formal proofs, compiled timing behavior, full vulnerability history, reproducible performance and transitive license review remain unknown. RustCrypto 0.3.8 explicitly disclaims independent audit in the installed README. Safe language boundaries do not certify downstream code. Upstream verification claims do not transfer to QuantumShield. Only the selected backend has [local measurements](../benchmarks/README.md). No performance ranking is justified.
+
+The locked production path uses ml-kem 0.3.8, getrandom 0.4.4, zeroize 1.x, wasm-bindgen 0.2.130 and js-sys 0.3.107 without default features. aes-gcm 0.10.3 is demo-only. Inspect both graphs with `cargo tree --locked --workspace --target all --all-features`. Named JS dev dependencies are TypeScript, Playwright and Vite. Verify lockfiles and package inputs before builds. Review postinstall scripts before enabling any.
+
+A manual name match against [RustSec snapshot](https://github.com/RustSec/advisory-db/tree/5b2b7853b76ff541d8c5af72de0f8b919abed179/crates) found nine entries. Checked patched ranges for aes-gcm 0.10.3 (2023-0096), bumpalo 3.20.4 (2020-0006, 2022-0078), cmov 0.5.4 (2026-0003), ctutils 0.4.9 (2026-0385), generic-array 0.14.7 (2020-0146), keccak 0.2.4 (2026-0012) and rand_core 0.10.1 (2019-0035, 2021-0023). Each matched version is in the published patched range. This partial manual review does not cover npm, compilers, system libraries, unpublished issues or provenance. Formal cargo-audit, cargo-deny, npm review, SBOM, artifact signing and independent assessment remain open.
+
+## Standards snapshot
+
+[NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) specifies ML-KEM. The linked potential updates spreadsheet clarifies Appendix A indexing and Algorithm 15 commentary. Neither calls for a local algorithm change. Follow [SP 800-227](https://csrc.nist.gov/pubs/sp/800/227/final) for KEM use. [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) specify signatures. Review their current errata before integrating. The retrieved [PQC HPKE record](https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/) showed draft-05. Reverify before protocol selection. HQC, FN-DSA, hybrid profiles and additional signature or symmetric choices remain outside this decision. No certification is implied.

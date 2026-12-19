@@ -1,0 +1,46 @@
+name: Portable checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - run: cargo +1.100.1 fmt --all --check
+      - run: cargo +1.100.1 clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo +1.100.1 test --locked --workspace
+      - run: cargo +1.100.1 test --locked --workspace --all-features
+      - run: cargo +1.100.1 doc --locked --workspace --no-deps
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.0
+      - run: rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+      - run: cargo build --locked -p quantumshield-core --target wasm32-unknown-unknown
+      - run: cargo build --locked --workspace --target wasm32-unknown-unknown
+      - run: cargo install wasm-pack --version 0.15.1 --locked --root "$RUNNER_TEMP/wasm-pack"
+      - run: echo "$RUNNER_TEMP/wasm-pack/bin" >> "$GITHUB_PATH"
+      - run: npm ci --no-audit --ignore-scripts
+      - run: node node_modules/playwright/cli.js install --with-deps chromium firefox webkit
+      - run: npm run build
+      - run: npm run build:vectors
+      - run: npm run test:package
+      - run: npm run test:browsers
+      - run: npm test

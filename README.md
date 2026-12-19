@@ -1,72 +1,91 @@
 # QuantumShield
 
-Biblioteca experimental de cifrado para un destinatario. El núcleo Rust y el SDK web comparten la misma implementación. Los ejercicios del curso se mantienen en feature/lecciones y quedan fuera del workspace de main.
+Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component establishes a shared secret. It does not encrypt a file, authenticate a sender or confirm that a ciphertext was valid. Use synthetic data only. No production release, external audit or certification exists.
 
-## Desarrollo
+[Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Migration](CHANGELOG.md)
 
-Se ha probado con Rust 1.100, wasm-pack 0.15, Node 24 y Chrome en macOS ARM64.
+## Local verification
+
+Use Rust 1.100.1 with rustfmt, Clippy and the wasm32-unknown-unknown target, wasm-pack 0.15.1, Node 24.22.0, npm 11 and Chrome. Install dependencies from the lockfile. Playwright browser binaries are also needed for the engine suite. The following commands use a workspace-local cache on macOS or Linux.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack --locked
-npm ci
-cargo test --workspace --locked
+npm ci --no-audit --ignore-scripts
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers"
+node node_modules/playwright/cli.js install chromium firefox webkit
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace
+cargo test --locked --workspace --all-features
+cargo build --locked -p quantumshield-core --target wasm32-unknown-unknown
+cargo build --locked --workspace --target wasm32-unknown-unknown
 npm run build
+npm run build:vectors
+npm run test:kem
+npm run test:browsers
+npm run test:package
 npm test
-npm run dev
 ```
 
-Abre la URL local en dos pestañas. Copia la clave pública de la primera a la segunda, cifra en la segunda y pega el resultado en la primera para descifrar. Recargar genera otra identidad. Usa solo datos de prueba.
+The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See [measurements](benchmarks/README.md) for benchmarking.
 
-La web estática se genera en apps/web/dist. Sírvela por HTTPS o localhost con el tipo application/wasm. Para crear un paquete instalable ejecuta `cd packages/sdk && npm pack` después de la compilación. Instala el archivo tgz en la aplicación consumidora con npm. El empaquetador debe conservar la URL del archivo wasm. Con Vite, excluye @quantumshield/sdk de optimizeDeps si se reubica la URL en desarrollo.
+## Native integration
 
-## Rust
-
-Añade quantumshield-core como dependencia local desde crates/core.
+Use a local path dependency on crates/core. The default build provides quantumshield_core::kem. Generate API docs with `cargo doc --locked --workspace --no-deps`.
 
 ```rust
-use quantumshield_core::{Recipient, encrypt, Error};
+use quantumshield_core::{Error, kem::{KeyPair, PublicKey}};
 
-fn ejemplo() -> Result<(), Error> {
-    let receptor = Recipient::generate()?;
-    let paquete = encrypt(&receptor.public_key(), b"hola")?;
-    assert_eq!(receptor.decrypt(&paquete)?, b"hola");
+fn example() -> Result<(), Error> {
+    let receiver = KeyPair::generate()?;
+    let encoded = receiver.public_key();
+    let peer = PublicKey::try_from(encoded.as_slice())?;
+    let (ciphertext, sent) = peer.encapsulate()?;
+    let received = receiver.decapsulate(&ciphertext)?;
+    // Local agreement check with synthetic data only.
+    assert!(sent.as_bytes() == received.as_bytes());
     Ok(())
 }
 ```
 
-## Navegador
+The API implements raw [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) encodings. The public key is 1184 bytes and requires separate identity verification. The ciphertext is 1088 bytes. The secret is 32 bytes. There is no framing, negotiation or fallback. Invalid public key encodings return InvalidKey. Wrong ciphertext lengths return InvalidMessage. Reported entropy failures return Randomness. A corrupted full-length ciphertext can return an unrelated secret through implicit rejection. Never treat successful decapsulation as authentication.
+
+## TypeScript and JavaScript
+
+After building, run `cd packages/sdk && npm pack` and install the generated tgz in a consumer. The SDK is private and ESM-only. Browser and module worker entry points use the same interface. Serve the adjacent WASM file over HTTPS or localhost as application/wasm. Ensure the bundler preserves its URL. Only allow trusted module bytes and scripts. Account for the CSP rules for WASM compilation and worker loading.
 
 ```ts
-import { initialize } from '@quantumshield/sdk';
+import { initializeKem } from '@quantumshield/sdk';
 
-const { Recipient, encrypt } = await initialize();
-const receptor = new Recipient();
+const kem = await initializeKem();
+const receiver = kem.generateKeyPair();
 try {
-  const paquete = encrypt(receptor.publicKey(), new TextEncoder().encode('hola'));
-  const datos = receptor.decrypt(paquete);
-  console.log(new TextDecoder().decode(datos));
-} finally {
-  receptor.free();
-}
+  const { ciphertext, sharedSecret } = kem.encapsulate(receiver.publicKey());
+  try {
+    const received = receiver.decapsulate(ciphertext);
+    try {
+      // Only a local agreement example. Never log either secret.
+      if (!received.every((byte, i) => byte === sharedSecret[i])) {
+        throw new Error('Agreement failed');
+      }
+    } finally { received.fill(0); }
+  } finally { sharedSecret.fill(0); }
+} finally { receiver.dispose(); }
 ```
 
-Las operaciones tras initialize son síncronas y pueden bloquear la interfaz con mensajes grandes. La clave privada permanece en memoria y la API carece de exportación o recuperación. Un script malicioso en el mismo origen puede acceder a los datos. No hay garantía de borrado completo de memoria.
+For Node, replace the initialization with a local module load.
 
-## Formato experimental QS01
+```ts
+import { readFile } from 'node:fs/promises';
+import { initializeKem } from '@quantumshield/sdk';
 
-Cada cifrado usa una encapsulación nueva de ML-KEM-768 de RustCrypto según [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). La clave pública ocupa 1184 bytes. El secreto de 32 bytes se usa directamente como clave de un solo mensaje con [AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final). La aleatoriedad procede del sistema o de Web Crypto. La encapsulación de la dependencia puede provocar un panic si falla el generador del sistema.
+const url = new URL(import.meta.resolve('@quantumshield/sdk/module.wasm'));
+const kem = await initializeKem(new Uint8Array(await readFile(url)));
+```
 
-El paquete concatena los campos en este orden.
+Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. KEM calls are synchronous and can throw. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See [worker smoke test](tests/worker.mjs). No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
 
-| Campo | Bytes |
-| --- | ---: |
-| ASCII QS01 | 4 |
-| Encapsulación ML-KEM | 1088 |
-| Nonce aleatorio | 12 |
-| Datos cifrados | 0 a 16 MiB |
-| Etiqueta GCM | 16 |
+## Previous prototype
 
-Los primeros 1104 bytes se autentican como datos asociados. La interfaz representa el paquete y la clave pública en Base64. Verifica la clave pública por otro canal. Cualquiera que la conozca puede crear un mensaje válido. No se autentica al remitente ni se evitan repeticiones. La pérdida de la clave impide descifrar y su exposición compromete los mensajes guardados para ella.
+The unpublished QS01 encrypt/decrypt API is excluded from default builds. See [ADR 1](docs/decisions/0001-kem.md). The old SDK entry point initialize is absent from the experimental package. Run `npm run dev` after building to exercise the separate demo. Rust demo users can explicitly enable qs01-demo. Demo keys are ephemeral. Reloading loses access to past messages.
 
-QS01 es un formato propio experimental sin auditoría independiente ni certificación FIPS. Las pruebas funcionales no acreditan seguridad. Antes de usar datos reales se requiere revisión del protocolo, gestión de claves, validación independiente con vectores y auditoría de las implementaciones y dependencias.
+QS01 concatenates ASCII QS01, a 1088-byte ML-KEM-768 encapsulation, a fresh 12-byte nonce, AES-256-GCM ciphertext of up to 16 MiB and a 16-byte tag. The first 1104 bytes are associated data. It uses the shared key directly for one message. The UI represents public keys and packets in Base64. This format is proprietary and unaudited. No production support or migration guarantee applies.

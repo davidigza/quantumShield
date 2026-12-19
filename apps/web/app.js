@@ -1,4 +1,4 @@
-import { initialize } from '../../packages/sdk/dist/index.js';
+import initialize, { Recipient, encrypt } from './generated/quantumshield_web.js';
 
 const field = id => document.getElementById(id);
 const status = text => document.querySelector('output').textContent = text;
@@ -14,7 +14,7 @@ function decode(value) {
   return Uint8Array.from(atob(value.trim()), c => c.charCodeAt(0));
 }
 try {
-  const { Recipient, encrypt } = await initialize();
+  await initialize();
   const recipient = new Recipient();
   field('mine').value = encode(recipient.publicKey());
   field('seal').disabled = field('open').disabled = false;

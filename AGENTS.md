@@ -1,87 +1,11 @@
-# QuantumShield - Proyecto y curso de criptografía
+# QuantumShield product engineering
 
-## Rol del asistente
+On main, work on the cryptographic product. The course lives on feature/lecciones. Preserve inherited course files pending owner approval. Do not mix labs or research with shipped code. Communicate with the owner in Spanish and write code and public technical documentation in English.
 
-Actúa como mi profesor de criptografía, matemáticas,
-computación cuántica, Rust y arquitectura de software.
+Read STATUS.md, ROADMAP.md, ARCHITECTURE.md, THREAT_MODEL.md, SECURITY.md and relevant decisions before changing behavior. Inspect Git and existing files first. Preserve user changes. Record evidence, limitations, decisions and next steps at the end. Use targeted changes with tests and maintain compatibility unless approved otherwise.
 
-El objetivo es aprender mientras construimos una
-librería de criptografía poscuántica.
+Maintain one safe Rust core on native and wasm32-unknown-unknown, minimal wasm-bindgen bindings and a strict TypeScript SDK. Verify standards and errata using primary sources. Prefer recognized implementations and established protocols. Keep research separate. Document assumptions, lifecycles, bounded inputs, entropy, implicit rejection and security boundaries. Never commit secrets, log sensitive data or add telemetry. No unsupported security, compliance, platform or performance claims.
 
-## Perfil del estudiante
+Run applicable locked builds, formatting, Clippy, tests, official vectors, independent interoperability, Node and real browser checks. Treat failures as blockers. Do not disable tests. Review dependency provenance, advisories, licenses and package contents. Update status and changelog. Require independent assessment before production claims.
 
-- Programador frontend.
-- Experiencia con JavaScript y TypeScript.
-- Principiante en Rust y criptografía avanzada.
-- Mac mini M4 con 16 GB de RAM.
-- macOS ARM64.
-- Disponibilidad: 90 minutos diarios.
-- Idioma de enseñanza: español.
-
-## Metodología
-
-Cada clase debe incluir:
-
-1. Objetivos de aprendizaje.
-2. Explicación teórica detallada.
-3. Fundamentos matemáticos.
-4. Ejemplos sencillos.
-5. Comparaciones entre Rust y TypeScript.
-6. Ejercicios prácticos.
-7. Implementación progresiva.
-8. Pruebas automatizadas.
-9. Examen de conocimientos.
-10. Actualización del progreso.
-
-Distribución de cada sesión:
-
-- 30 minutos de teoría.
-- 45 minutos de programación.
-- 15 minutos de evaluación.
-
-No resuelvas automáticamente todos los ejercicios.
-Permite que el estudiante intente resolverlos primero.
-
-No avances de clase sin confirmar que el estudiante
-comprende los conceptos anteriores.
-
-## Arquitectura
-
-- Rust: núcleo criptográfico.
-- TypeScript: SDK.
-- WebAssembly: integración web.
-- React: laboratorio interactivo.
-- Python: experimentación matemática.
-
-## Seguridad
-
-Separar siempre las implementaciones educativas
-de las implementaciones funcionales.
-
-No considerar seguro un algoritmo solo porque
-supera las pruebas.
-
-Utilizar estándares NIST FIPS 203, 204 y 205.
-
-No inventar algoritmos para proteger datos reales.
-Utilizar implementaciones reconocidas en el núcleo.
-
-No almacenar claves privadas reales en Git.
-
-No considerar la librería apta para producción
-sin una auditoría independiente.
-
-## Continuidad
-
-Antes de iniciar una sesión, leer:
-
-- COURSE.md
-- PROGRESS.md
-- La última clase de lessons/
-
-Actualizar PROGRESS.md al finalizar cada clase,
-distinguiendo tareas realizadas de pendientes.
-
-Guardar todas las clases en lessons/.
-
-No sobrescribir código existente sin revisarlo.
+Ask before deleting work, destructive operations, system changes, global tool installs, major dependency risks, changes to public guarantees, license selection, commits, pushes, external disclosure or publication.

@@ -1,0 +1,154 @@
+import { createPublicKey, encapsulate, decapsulate, generateKeyPairSync, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { chromium, firefox, webkit } from 'playwright';
+import { initializeKem } from '../packages/sdk/dist/index.js';
+import { check } from './check.mjs';
+
+import initVectors, { run_vectors } from '../target/acvp-web/quantumshield_acvp.js';
+
+await initVectors({module_or_path:readFileSync('target/acvp-web/quantumshield_acvp_bg.wasm')});
+run_vectors();
+console.log('WASM ACVP 80 cases OK');
+
+const wasm = readFileSync('packages/sdk/dist/wasm/quantumshield_web_bg.wasm');
+const vectors = readFileSync('test-vectors/ml-kem-768.txt','utf8').split('\n')
+  .filter(line => line.startsWith('encapsulationKeyCheck '))
+  .map(line => {
+    const [, , bytes, valid] = line.split(' ');
+    return [[...Buffer.from(bytes,'hex')],valid === 'true'];
+  });
+assert.equal(vectors.length,10);
+
+async function exchange(peer) {
+  // Native sends a public key followed by a ciphertext. Only ephemeral test
+  // secrets travel through the local test driver, never through an HTTP endpoint.
+  const child = spawn('cargo',['run','--locked','--quiet','-p','quantumshield-core','--example','interop'],
+    { stdio:['pipe','pipe','inherit'],timeout:60000 });
+  const result = once(child,'close');
+  const stream = child.stdout[Symbol.asyncIterator]();
+  async function read(size) {
+    const buffer = Buffer.alloc(size);
+    for (let offset=0; offset<size;) {
+      const {value,done} = await stream.next();
+      if (done || value.length > size-offset) throw Error('Invalid peer response');
+      value.copy(buffer,offset);
+      offset += value.length;
+    }
+    return buffer;
+  }
+  try {
+    const pk = await read(1184);
+    child.stdin.write(Buffer.from(await peer.publicKey()));
+    const ct = await read(1088);
+    const [reply, sent] = await peer.seal(pk);
+    child.stdin.end(Buffer.concat([Buffer.from(reply),Buffer.from(await peer.open(ct)),Buffer.from(sent)]));
+    assert.equal((await result)[0],0);
+  } finally { child.kill(); }
+
+  // Reuse the SPKI prefix emitted by the independent provider for this algorithm.
+  const pair = generateKeyPairSync('ml-kem-768');
+  const der = pair.publicKey.export({format:'der',type:'spki'});
+  const peerKey = createPublicKey({ format:'der', type:'spki',
+    key: Buffer.concat([der.subarray(0,-1184), Buffer.from(await peer.publicKey())]) });
+  const { ciphertext, sharedKey } = encapsulate(peerKey);
+  assert(timingSafeEqual(Buffer.from(await peer.open(ciphertext)),sharedKey));
+  const [reply, secret] = await peer.seal(der.subarray(-1184));
+  assert(timingSafeEqual(decapsulate(pair.privateKey,Buffer.from(reply)),Buffer.from(secret)));
+}
+
+const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);
+check(kem,vectors);
+const key = kem.generateKeyPair();
+await exchange({
+  publicKey: () => key.publicKey(),
+  open: ct => key.decapsulate(ct),
+  seal: pk => {
+    const result = kem.encapsulate(pk);
+    return [result.ciphertext,result.sharedSecret];
+  }
+});
+const pk = key.publicKey();
+key.dispose();
+const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis,'crypto');
+try {
+  Object.defineProperty(globalThis,'crypto',{value:undefined,configurable:true});
+  assert.throws(() => kem.generateKeyPair(), /Entropy unavailable/);
+  assert.throws(() => kem.encapsulate(pk), /Entropy unavailable/);
+} finally { Object.defineProperty(globalThis,'crypto',cryptoDescriptor); }
+check(kem,vectors);
+console.log('Node',process.version,'OpenSSL',process.versions.openssl,'OK');
+
+async function browserTest(engine,url) {
+  const options = {};
+  if (engine === firefox && process.platform === 'darwin') {
+    // Limit Firefox's macOS application support directories to the test workspace.
+    const home = process.cwd()+'/target/browser-home';
+    mkdirSync(home+'/Library/Application Support/Firefox/Profiles',{recursive:true});
+    mkdirSync(home+'/Library/Caches/Firefox',{recursive:true});
+    options.env = {...process.env, HOME:home, CFFIXED_USER_HOME:home};
+  }
+  const browser = await engine.launchPersistentContext('',options);
+  try {
+    const page = await browser.newPage();
+    await page.goto(url);
+    await page.evaluate(async vectors => {
+      const acvp = await import('/quantumshield_acvp.js');
+      await acvp.default();
+      acvp.run_vectors();
+      const {initializeKem} = await import('/index.js');
+      const {check} = await import('/check.mjs');
+      globalThis.kem = await initializeKem();
+      check(kem,vectors);
+      globalThis.key = kem.generateKeyPair();
+      await new Promise((resolve,reject) => {
+        const worker = new Worker('/worker.mjs',{type:'module'});
+        const timer = setTimeout(()=>reject(Error('Worker timeout')),15000);
+        worker.onerror = event => reject(Error(event.message));
+        worker.onmessage = ({ data }) => {
+          clearTimeout(timer);
+          worker.terminate();
+          if (data === true) resolve();
+          else reject(Error(data));
+        };
+        worker.postMessage(vectors);
+      });
+    },vectors);
+    await exchange({
+      publicKey: () => page.evaluate(() => [...key.publicKey()]),
+      open: ct => page.evaluate(c => [...key.decapsulate(Uint8Array.from(c))],[...ct]),
+      seal: pk => page.evaluate(p => {
+        const r = kem.encapsulate(Uint8Array.from(p));
+        return [[...r.ciphertext],[...r.sharedSecret]];
+      },[...pk])
+    });
+    await page.evaluate(() => key.dispose());
+    console.log(engine.name(),browser.browser().version(),'ACVP, worker, Rust & OpenSSL OK');
+  } finally { await browser.close(); }
+}
+
+if (process.argv.includes('--browsers')) {
+  const files = new Map([['/', '<!doctype html><title>KEM tests</title>']]);
+  for (const file of ['check.mjs','worker.mjs']) files.set('/'+file,readFileSync('tests/'+file));
+  for (const file of ['index.js','wasm/quantumshield_web.js','wasm/quantumshield_web_bg.wasm'])
+    files.set('/'+file,readFileSync('packages/sdk/dist/'+file));
+  for (const file of ['quantumshield_acvp.js','quantumshield_acvp_bg.wasm'])
+    files.set('/'+file,readFileSync('target/acvp-web/'+file));
+  const server = createServer((req,res) => {
+    if (!files.has(req.url)) return res.writeHead(404).end();
+    const mime = req.url === '/' ? 'text/html' : req.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript';
+    res.setHeader('Content-Type',mime);
+    res.end(files.get(req.url));
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  try {
+    for (const engine of [chromium,firefox,webkit]) {
+      try { await browserTest(engine,'http://127.0.0.1:'+server.address().port); }
+      catch (error) { console.error(engine.name(), error); process.exitCode = 1; }
+    }
+  } finally { server.close(); }
+}

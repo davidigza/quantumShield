@@ -2,10 +2,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../packages/sdk/dist/wasm && touch packages/sdk/dist/wasm/.npmignore",
-    "build": "npm run wasm && tsc && vite build apps/web",
+    "wasm": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../packages/sdk/dist/wasm --locked && node -e \"require('node:fs').writeFileSync('packages/sdk/dist/wasm/.npmignore', '')\"",
+    "build": "npm run wasm && tsc && npm run build:demo",
     "dev": "vite apps/web --host 127.0.0.1",
-    "test": "node web-test.mjs"
+    "test": "node web-test.mjs",
+    "test:kem": "node tests/interop.mjs",
+    "test:browsers": "node tests/interop.mjs --browsers",
+    "build:demo": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../apps/web/generated --locked --features qs01-demo && vite build apps/web",
+    "test:package": "node tests/package.mjs",
+    "build:vectors": "wasm-pack build tests/acvp --target web --release --no-opt --out-dir ../../target/acvp-web --locked"
   },
   "devDependencies": {
     "playwright": "^1.66.1",
