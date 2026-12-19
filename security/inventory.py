@@ -1,12 +1,15 @@
 """Generate deterministic dependency evidence from local locked inputs and crates.io archives."""
+import argparse
 from collections import Counter
 import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tarfile
 import tomllib
 
 from check_npm import enforce, inventory
+from verify_files import verify_files
 
 
 def sha256(path):
@@ -36,7 +39,30 @@ def verify_archive(path, checksum):
             f"Missing or mismatched crate archive: {path.name}")
 
 
-def crates():
+def notice_files(archive, identity):
+    # Fail closed for new providers or naming schemes until reviewed.
+    name, version = identity
+    prefix = f"{name}-{version}/"
+    notices = {}
+    with tarfile.open(archive, "r:gz") as package:
+        for member in package:
+            filename = member.name.removeprefix(prefix)
+            if not Path(filename).name.upper().startswith(("LICENSE", "COPYING", "NOTICE", "COPYRIGHT")):
+                continue
+            enforce(member.name.startswith(prefix) and member.isfile()
+                    and 0 < member.size <= 1024 * 1024 and filename not in notices,
+                    f"Unexpected attribution file for {name}: {filename}")
+            text = package.extractfile(member).read().decode("utf-8")
+            enforce(text.strip(), f"Empty license file for {name}")
+            notices[filename] = text
+    required = {"LICENSE-MIT", "LICENSE-APACHE"}
+    if name == "unicode-ident":
+        required.add("LICENSE-UNICODE")
+    enforce(required <= notices.keys(), f"Review missing licenses for {name}: {required - notices.keys()}")
+    return notices
+
+
+def crates(attributions=None):
     lock = tomllib.loads(Path("Cargo.lock").read_text())["package"]
     packages = json.loads(cargo("metadata", "--format-version", "1", "--all-features"))["packages"]
     by_id = {(p["name"], p["version"]): p for p in packages}
@@ -60,7 +86,11 @@ def crates():
             root = Path(meta["manifest_path"]).parent
             archive = root.parents[2] / "cache" / root.parent.name / (root.name + ".crate")
             verify_archive(archive, package["checksum"])
-            item.update(source=source, sha256=package["checksum"])
+            count = verify_files(root, archive, f"{key[0]}-{key[1]}", ignored={".cargo-ok"})
+            item.update(source=source, sha256=package["checksum"], verifiedFiles=count)
+            if attributions is not None and scope in ("wasm-normal", "wasm-build"):
+                files = notice_files(archive, key)
+                attributions.append({**item, "notices": files})
         else:
             enforce(meta["source"] is None and meta["publish"] == [], f"Unexpected path crate {key}")
             item["source"] = "workspace"
@@ -68,7 +98,7 @@ def crates():
     return components
 
 
-def report():
+def report(attributions=None):
     lock = json.loads(Path("package-lock.json").read_text())
     inventory(lock)
     web = json.loads(Path("packages/sdk/package.json").read_text())
@@ -77,14 +107,26 @@ def report():
     npm = [dict(path=path, version=p["version"], license=p["license"], integrity=p["integrity"],
                 scope="npm-development") for path, p in sorted(lock["packages"].items()) if path]
     wasm = Path("packages/sdk/dist/wasm/quantumshield_web_bg.wasm")
-    return {"schema": 1, "sdk": web["version"], "cargo": crates(), "npm": npm,
+    return {"schema": 1, "sdk": web["version"], "cargo": crates(attributions), "npm": npm,
             "sha256": {str(p): sha256(p) for p in (Path("Cargo.lock"), Path("package-lock.json"), wasm)}}
 
 
 if __name__ == "__main__":
-    data = report()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cargo-only", action="store_true", help="Verify registry inputs before building")
+    if parser.parse_args().cargo_only:
+        checked = [item["verifiedFiles"] for item in crates() if "verifiedFiles" in item]
+        print(len(checked), "registry archives and", sum(checked), "extracted files verified")
+        raise SystemExit(0)
+
+    notices = []
+    data = report(notices)
     output = Path("target/security-inventory.json")
     output.parent.mkdir(exist_ok=True)
     output.write_bytes((json.dumps(data, sort_keys=True, indent=2) + "\n").encode())
+    attribution = output.with_name("wasm-attributions.json")
+    attribution.write_bytes((json.dumps(notices, sort_keys=True, indent=2) + "\n").encode())
+    print(attribution, len(notices), "packages", sum(len(p["notices"]) for p in notices), "files",
+          sha256(attribution))
     print(dict(Counter(p["scope"] for p in data["cargo"])))
     print(output, sha256(output))

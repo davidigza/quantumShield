@@ -1,6 +1,6 @@
 # QuantumShield product engineering
 
-On main, work on the product. Communicate decisions, progress, evidence and risk to the owner in Spanish. Use English for code and public technical documentation. Keep feature/lecciones, COURSE.md, PROGRESS.md, lessons/ and labs/ intact pending owner approval. Exclude course and research artifacts from product builds.
+On main, work on the product. Communicate decisions, progress, evidence and risk to the owner in Spanish. Use English for code and public technical documentation. Keep research artifacts out of product builds.
 
 ## Persistent work
 

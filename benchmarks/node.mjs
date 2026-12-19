@@ -18,10 +18,19 @@ function measure(name, operation) {
   console.log(name, 'ns p50',samples[249],'p95',samples[474]);
 }
 const pair = kem.generateKeyPair();
-const pk = pair.publicKey();
-const result = kem.encapsulate(pk);
-result.sharedSecret.fill(0);
-measure('keygen', () => kem.generateKeyPair().dispose());
-measure('parse+encap', () => kem.encapsulate(pk).sharedSecret.fill(0));
-measure('decap', () => pair.decapsulate(result.ciphertext).fill(0));
-pair.dispose();
+try {
+  const pk = pair.publicKey();
+  const ct = await kem.withEncapsulation(pk, async ({ciphertext, sharedSecret}) => {
+    await pair.withDecapsulation(ciphertext, received => {
+      if (received.length !== 32 || !received.every((b,i) => sharedSecret[i] === b)) {
+        throw Error('Agreement failed');
+      }
+    });
+    return ciphertext;
+  });
+  measure('keygen', () => kem.generateKeyPair().dispose());
+  measure('parse+encap', () => kem.encapsulate(pk).sharedSecret.fill(0));
+  measure('decap', () => pair.decapsulate(ct).fill(0));
+} finally {
+  pair.dispose();
+}

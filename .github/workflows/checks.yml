@@ -14,10 +14,15 @@ jobs:
       - run: cargo +1.100.1 install cargo-deny --version 0.22.3 --locked --root "$RUNNER_TEMP/deny"
       - run: RUSTUP_TOOLCHAIN=1.100.1 "$RUNNER_TEMP/deny/bin/cargo-deny" --locked check
       - run: python3 -B scripts/test_work_queue.py
+      - run: python3 -B benchmarks/test_repeat.py
+      - run: python3 -B test-vectors/test_extract.py
+      - run: python3 -B test-vectors/extract.py --check
       - run: python3 -B security/test_check_npm.py
       - run: curl --fail --silent --show-error --retry 2 -o "$RUNNER_TEMP/npm-osv.zip" https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip
       - run: python3 security/check_npm.py "$RUNNER_TEMP/npm-osv.zip"
   native:
+    env:
+      RUSTDOCFLAGS: "-D warnings"
     strategy:
       fail-fast: false
       matrix:
@@ -30,10 +35,13 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
       - run: cargo +1.100.1 fmt --all --check
+      - run: cargo +1.100.1 clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo +1.100.1 clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo +1.100.1 test --locked -p quantumshield-core
       - run: cargo +1.100.1 test --locked --workspace
       - run: cargo +1.100.1 test --locked --workspace --all-features
       - run: cargo +1.100.1 doc --locked --workspace --no-deps
+      - run: cargo +1.100.1 doc --locked --workspace --no-deps --all-features
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -46,17 +54,30 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.0
-      - run: rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy --target wasm32-unknown-unknown
+      - run: cargo fetch --locked
+      - run: python3 -B security/inventory.py --cargo-only
       - run: cargo build --locked -p quantumshield-core --target wasm32-unknown-unknown
       - run: cargo build --locked --workspace --target wasm32-unknown-unknown
+      - run: cargo clippy --locked --workspace --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo clippy --locked --workspace --target wasm32-unknown-unknown --all-features -- -D warnings
       - run: cargo install wasm-pack --version 0.15.1 --locked --root "$RUNNER_TEMP/wasm-pack"
       - run: echo "$RUNNER_TEMP/wasm-pack/bin" >> "$GITHUB_PATH"
       - run: npm ci --no-audit --ignore-scripts
+      - run: python3 -B security/test_verify_npm.py
+      - run: python3 -B security/verify_npm.py
       - run: node node_modules/playwright/cli.js install --with-deps chromium firefox webkit
       - run: npm run build
-      - run: cargo fetch --locked
+      - run: python3 -B scripts/test_reproduce_sdk.py
+      - name: Compare SDK candidate with two fresh builds
+        run: |
+          mkdir -p target/candidate
+          archive="$(cd packages/sdk && npm pack --offline --silent --ignore-scripts --pack-destination ../../target/candidate)"
+          python3 -B scripts/reproduce_sdk.py --candidate "target/candidate/$archive"
       - run: python3 -B security/test_inventory.py
       - run: python3 -B security/inventory.py
+      - run: python3 -B security/test_sbom.py
+      - run: python3 -B security/sbom.py
       - run: npm run build:vectors
       - run: npm run test:package -- --browser
       - run: npm run test:lifecycle

@@ -1,18 +1,21 @@
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { cpus, release, totalmem } from 'node:os';
 import { chromium, firefox, webkit } from 'playwright';
 import playwright from 'playwright/package.json' with { type: 'json' };
 import sdk from '../packages/sdk/package.json' with { type: 'json' };
 
 const settings = { pages: 40, warmupCalls: 1024, batches: 100, callsPerBatch: 128 };
-const wasmPath = '/wasm/quantumshield_web_bg.wasm';
-const files = new Map([['/', '<!doctype html><title>KEM benchmark</title>']]);
-for (const path of ['/index.js', '/wasm/quantumshield_web.js', wasmPath]) {
-  files.set(path, readFileSync(new URL('../packages/sdk/dist' + path, import.meta.url)));
-}
+const asset = path => readFileSync(new URL('../packages/sdk/dist/' + path, import.meta.url));
+const wasm = asset('wasm/quantumshield_web_bg.wasm');
+const jsUrl = bytes => 'data:text/javascript;base64,' + bytes.toString('base64');
+const entry = asset('index.js').toString('utf8');
+const specifier = './wasm/quantumshield_web.js';
+if (entry.split(specifier).length !== 2) throw Error('Review SDK module imports');
+const assets = {
+  moduleUrl: jsUrl(Buffer.from(entry.replace(specifier, jsUrl(asset(specifier))))),
+  wasmPath: 'data:application/wasm;base64,' + wasm.toString('base64')
+};
 
 function distribution(values) {
   if (values.some(value => !Number.isFinite(value) || value < 0)) throw Error('Invalid duration');
@@ -22,9 +25,9 @@ function distribution(values) {
 }
 
 // Playwright runs this function in a new page for each initialization sample.
-async function sample({ wasmPath, steady, warmupCalls, batches, callsPerBatch }) {
+async function sample({ moduleUrl, wasmPath, steady, warmupCalls, batches, callsPerBatch }) {
   const start = performance.now();
-  const { initializeKem } = await import('/index.js');
+  const { initializeKem } = await import(moduleUrl);
   const imported = performance.now();
   const response = await fetch(wasmPath);
   if (!response.ok) throw Error('WASM fetch failed');
@@ -68,8 +71,8 @@ async function sample({ wasmPath, steady, warmupCalls, batches, callsPerBatch })
   return { startup, operations, isolated: globalThis.crossOriginIsolated };
 }
 
-async function run(engine, url) {
-  const options = { headless: true };
+async function run(engine) {
+  const options = { headless: true, serviceWorkers: 'block', offline: true };
   if (engine === firefox && process.platform === 'darwin') {
     const home = process.cwd() + '/target/benchmark-home';
     mkdirSync(home + '/Library/Application Support/Firefox/Profiles', { recursive: true });
@@ -82,8 +85,7 @@ async function run(engine, url) {
     for (let i = 0; i < settings.pages; i++) {
       const page = await context.newPage();
       try {
-        await page.goto(url);
-        samples.push(await page.evaluate(sample, { ...settings, wasmPath, steady: i === settings.pages - 1 }));
+        samples.push(await page.evaluate(sample, { ...settings, ...assets, steady: i === settings.pages - 1 }));
       } finally {
         await page.close();
       }
@@ -104,41 +106,25 @@ async function run(engine, url) {
   }
 }
 
-const server = createServer((req, res) => {
-  if (!files.has(req.url)) return res.writeHead(404).end();
-  res.writeHead(200, {
-    'Content-Type': req.url === '/' ? 'text/html' : req.url === wasmPath ? 'application/wasm' : 'text/javascript',
-    'Cache-Control': 'no-store',
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp'
-  });
-  res.end(files.get(req.url));
-});
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-try {
-  const engines = [];
-  for (const engine of [chromium, firefox, webkit]) {
-    engines.push(await run(engine, 'http://127.0.0.1:' + server.address().port));
-  }
-  console.log(JSON.stringify({
-    host: { platform: process.platform, release: release(), arch: process.arch,
-      cpu: cpus()[0]?.model, memoryBytes: totalmem(), node: process.version },
-    playwright: playwright.version, sdk: sdk.version,
-    wasmBytes: files.get(wasmPath).length,
-    wasmSha256: createHash('sha256').update(files.get(wasmPath)).digest('hex'),
-    settings,
-    methodology: [
-      'Sequential headless engines with Playwright defaults. One persistent context per engine.',
-      'Fresh pages, no startup warmup. Loopback HTTP no-store. Engine caches may persist.',
-      'Import, fetch WASM bytes and initializeKem(bytes) in sequence. Navigation and launch excluded.',
-      'Synthetic agreement checked on each page. Steady state measured on the final page.',
-      'Warmup per operation. Keygen includes disposal. Encapsulation reuses the public key with fresh entropy.',
-      'Decapsulation repeats one ciphertext. Both secret outputs are cleared in timed calls.',
-      'performance.now(), nearest ranks over page durations in ms and per-batch means in us/call. Zero durations retained.'
-    ],
-    engines
-  }, null, 2));
-} finally {
-  server.close();
+const engines = [];
+for (const engine of [chromium, firefox, webkit]) {
+  engines.push(await run(engine));
 }
+console.log(JSON.stringify({
+  host: { platform: process.platform, release: release(), arch: process.arch,
+    cpu: cpus()[0]?.model, memoryBytes: totalmem(), node: process.version },
+  playwright: playwright.version, sdk: sdk.version,
+  wasmBytes: wasm.length,
+  wasmSha256: createHash('sha256').update(wasm).digest('hex'),
+  settings,
+  methodology: [
+    'Sequential headless engines with network offline and service workers blocked. One persistent context per engine.',
+    'Fresh pages, no startup warmup. Data URLs replace only the SDK glue import specifier and supply WASM. Fetch includes data URL decoding. Engine caches may persist.',
+    'Import, fetch WASM bytes and initializeKem(bytes) in sequence. Navigation and launch excluded.',
+    'Synthetic agreement checked on each page. Steady state measured on the final page.',
+    'Warmup per operation. Keygen includes disposal. Encapsulation reuses the public key with fresh entropy.',
+    'Decapsulation repeats one ciphertext. Both secret outputs are cleared in timed calls.',
+    'performance.now(), nearest ranks over page durations in ms and per-batch means in us/call. Zero durations retained.'
+  ],
+  engines
+}, null, 2));

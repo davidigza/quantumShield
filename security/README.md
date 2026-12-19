@@ -31,9 +31,17 @@ The local screen checks the root v3 lockfile's development-only entries, canonic
 
 The snapshot SHA-256 was 5e0a8ed3d3238719ef2046ff8f4b889d0f1c6f7429235301caee05872dba87cb. Of 234,594 records, 153 affected entries matched package names. None matched the installed lockfile versions. All 66 development packages had eligible declared licenses, including 12 MPL-2.0 build-tool entries. Review all license texts and attribution obligations before distributing artifacts. Snapshot data and the resulting findings may change between runs.
 
+## Installed npm files
+
+On macOS or Linux run `python3 -B security/test_verify_npm.py` and `python3 -B security/verify_npm.py` immediately after the locked installation with scripts disabled. The latter uses npm's configured cache. For the current flat layout it hashes each installed archive against the lockfile's SHA-512, compares the full installed package file set and contents without extracting files to disk, and checks executable symlinks. Missing mandatory packages, unexpected packages and unavailable archives fail the check. Review cache format or package layout changes before updating it.
+
+Absent optional packages are counted separately. The check excludes npm metadata and .vite at the node_modules root, file modes, package selection for other platforms and tool provenance. Review the lockfile and any updates independently. Matching bytes alone cannot establish trust.
+
 ## Local dependency inventory
 
-After `cargo fetch --locked` and `npm run build`, run `python3 -B security/test_inventory.py` and `python3 -B security/inventory.py`. The latter writes target/security-inventory.json and prints its SHA-256. It requires the standard Cargo registry cache layout. No installation or network access occurs during inventory generation.
+After `cargo fetch --locked`, run `python3 -B security/inventory.py --cargo-only` before compiling. This checks registry archives against Cargo.lock and compares each extracted file against the corresponding archive without executing the package. Only the root .cargo-ok marker is excluded from the file comparison. Links, missing or additional files and changed bytes fail the check. It requires the standard Cargo registry cache layout.
+
+After `npm run build`, run `python3 -B security/test_inventory.py` and `python3 -B security/inventory.py`. The latter repeats the comparison, writes target/security-inventory.json and prints its SHA-256. No installation or network access occurs during inventory generation.
 
 The report records all locked Cargo packages and checks cached registry archives against Cargo.lock. It assigns each package to its first matching scope in this order.
 
@@ -42,4 +50,27 @@ The report records all locked Cargo packages and checks cached registry archives
 3. demo-only adds packages selected by the qs01-demo feature.
 4. other-locked includes remaining targets and test-only packages.
 
-The report includes the SDK WASM and both lockfile hashes, plus npm development packages with their declared license and integrity metadata. These are resolved graph scopes, not byte-level proof that each dependency survived linking. The checks do not verify extracted source files, npm archives, toolchain integrity or provenance. The JSON is project-specific evidence and makes no claim to SPDX or CycloneDX conformance.
+The report includes the SDK WASM and both lockfile hashes, plus npm development packages with their declared license and integrity metadata. These are resolved graph scopes, not byte-level proof that each dependency survived linking. The inventory excludes toolchain integrity, provenance and changes after verification. The npm file check runs separately. The JSON is project-specific evidence and makes no claim to SPDX or CycloneDX conformance.
+
+The same inventory command creates target/wasm-attributions.json from checksum-verified Rust archives in the normal and build graphs. This review artifact preserves the declared license expressions and the texts of detected license, notice and copyright files. New filename conventions and missing expected files require human review. Review third-party sources, code generation, toolchains and applicable obligations before packaging notices. No project license has been selected.
+
+## Component lists
+
+After building the SDK, run `python3 -B security/test_sbom.py` and `python3 -B security/sbom.py`. The latter derives two [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) documents from a fresh inventory.
+
+* target/wasm-build.cdx.json identifies the WASM file by hash. Components cover the locked normal and build graphs. Archive hashes refer to crates.io inputs. Local workspace crates have no registry identifier or assigned license.
+* target/npm-dev.cdx.json identifies package-lock.json by hash. It includes all locked development tools including other platforms. SHA-512 values come from the lock. The installed archive check is separate.
+
+These are flat build input lists. They exclude compilers, system libraries, browser binaries and validation tools. They establish neither individual linkage nor transitive dependency edges. Do not use them as a signed distribution manifest.
+
+For a separate structural check, prepare the three [official schema files](https://github.com/CycloneDX/specification/tree/1.6/schema) and an isolated validator. The local run used Python 3.13 and the versions below. Review validation tools before reuse. This optional step is outside the product build.
+
+```sh
+mkdir -p target/research/cyclonedx
+curl --fail --silent --show-error -o 'target/research/cyclonedx/#1.schema.json' 'https://raw.githubusercontent.com/CycloneDX/specification/1.6/schema/{bom-1.6,spdx,jsf-0.82}.schema.json'
+python3.13 -m pip install --only-binary=:all: --target "$PWD/target/schema-validator" \
+  jsonschema==4.25.1 attrs==26.1.0 jsonschema-specifications==2025.9.1 referencing==0.37.0 rpds-py==2026.9.1
+PYTHONPATH="$PWD/target/schema-validator" python3.13 -B security/validate_sbom.py
+```
+
+The validator checks schema digests and resolves references locally. Structural validation does not check license obligations, identifiers, provenance or inventory completeness.

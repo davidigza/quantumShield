@@ -23,7 +23,7 @@ const vectors = readFileSync('test-vectors/ml-kem-768.txt','utf8').split('\n')
   });
 assert.equal(vectors.length,10);
 
-async function exchange(peer) {
+async function exchangeWithNative(peer) {
   // Native sends a public key followed by a ciphertext. Only ephemeral test
   // secrets travel through the local test driver, never through an HTTP endpoint.
   const child = spawn('cargo',['run','--locked','--quiet','-p','quantumshield-core','--example','interop'],
@@ -42,23 +42,47 @@ async function exchange(peer) {
   }
   try {
     const pk = await read(1184);
-    child.stdin.write(Buffer.from(await peer.publicKey()));
+    const publicKey = Buffer.from(await peer.publicKey());
+    assert.equal(publicKey.length,1184);
+    child.stdin.write(publicKey);
     const ct = await read(1088);
     const [reply, sent] = await peer.seal(pk);
-    child.stdin.end(Buffer.concat([Buffer.from(reply),Buffer.from(await peer.open(ct)),Buffer.from(sent)]));
+    const received = await peer.open(ct);
+    assert.equal(reply.length,1088);
+    assert.equal(received.length,32);
+    assert.equal(sent.length,32);
+    child.stdin.end(Buffer.concat([Buffer.from(reply),Buffer.from(received),Buffer.from(sent)]));
     assert.equal((await result)[0],0);
   } finally { child.kill(); }
+}
 
+function openSslPeer() {
   // Reuse the SPKI prefix emitted by the independent provider for this algorithm.
   const pair = generateKeyPairSync('ml-kem-768');
   const der = pair.publicKey.export({format:'der',type:'spki'});
-  const peerKey = createPublicKey({ format:'der', type:'spki',
-    key: Buffer.concat([der.subarray(0,-1184), Buffer.from(await peer.publicKey())]) });
-  const { ciphertext, sharedKey } = encapsulate(peerKey);
-  assert(timingSafeEqual(Buffer.from(await peer.open(ciphertext)),sharedKey));
-  const [reply, secret] = await peer.seal(der.subarray(-1184));
-  assert(timingSafeEqual(decapsulate(pair.privateKey,Buffer.from(reply)),Buffer.from(secret)));
+  return {
+    publicKey: () => der.subarray(-1184),
+    open: ct => decapsulate(pair.privateKey,Buffer.from(ct)),
+    seal: pk => {
+      const peerKey = createPublicKey({ format:'der', type:'spki',
+        key: Buffer.concat([der.subarray(0,-1184),Buffer.from(pk)]) });
+      const { ciphertext, sharedKey } = encapsulate(peerKey);
+      return [ciphertext,sharedKey];
+    }
+  };
 }
+
+async function exchange(peer) {
+  await exchangeWithNative(peer);
+  const openssl = openSslPeer();
+  const [ciphertext, sharedKey] = openssl.seal(await peer.publicKey());
+  assert(timingSafeEqual(Buffer.from(await peer.open(ciphertext)),sharedKey));
+  const [reply, secret] = await peer.seal(openssl.publicKey());
+  assert(timingSafeEqual(openssl.open(reply),Buffer.from(secret)));
+}
+
+await exchangeWithNative(openSslPeer());
+console.log('Native Rust and Node OpenSSL bidirectional ML-KEM-768 OK');
 
 await assert.rejects(initializeKem(new Uint8Array([0,1,2])), WebAssembly.CompileError);
 const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);

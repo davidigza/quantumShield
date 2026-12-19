@@ -1,5 +1,5 @@
 import unittest
-from work_queue import ROOT, profiles, queue
+from work_queue import ROOT, plan, profiles, queue
 
 
 HEADER = """| ID | Priority | State | Role | Requires | Acceptance or unblock condition |
@@ -36,6 +36,28 @@ class QueueTests(unittest.TestCase):
 | TEST-01 | P1 | BLOCKED | qs_core | - | Needs access |
 | TEST-02 | P1 | DONE | qs_qa | TEST-01 | Verify |
 """)
+
+    def test_incomplete_handoff(self):
+        eligible, deferred = plan(HEADER + """
+| TEST-01 | P2 | BLOCKED | coordinator | - | Needs access |
+| TEST-02 | P1 | READY | qs_core | TEST-01 | Verify |
+| TEST-03 | P1 | DONE | qs_qa | - | Check |
+""")
+        self.assertEqual(eligible, [])
+        self.assertEqual([row[0] for row in deferred], ["TEST-02", "TEST-01"])
+        self.assertEqual(deferred[0][-1], "Requires TEST-01")
+        self.assertEqual(deferred[1][-1], "Needs access")
+
+    def test_dropped_rows(self):
+        row = "| Q-01 | P1 | READY | qs_core | - | Check |\n"
+        second = row.replace("Q-01", "Q-02")
+        self.assertEqual(len(queue(HEADER + row + "  " + second)), 2)
+        for bad in (second[1:], second[:-2], second.replace("|", ""),
+                    second.replace(" - ", " Q-01,Q-01 ")):
+            with self.assertRaises(ValueError):
+                queue(HEADER + row + bad)
+        with self.assertRaisesRegex(ValueError, "separator"):
+            queue(HEADER.splitlines()[0] + "\n" + row + second)
 
 
 if __name__ == "__main__":

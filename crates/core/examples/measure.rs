@@ -19,10 +19,12 @@ fn measure<T>(name: &str, operation: impl Fn() -> T) {
 fn main() {
     let pair = KeyPair::generate().unwrap();
     let pk = pair.public_key();
-    let (ct, _) = PublicKey::try_from(pk.as_slice())
+    let (ct, sent) = PublicKey::try_from(pk.as_slice())
         .unwrap()
         .encapsulate()
         .unwrap();
+    assert!(sent.as_bytes() == pair.decapsulate(&ct).unwrap().as_bytes());
+    drop(sent);
     measure("keygen", || KeyPair::generate().unwrap());
     measure("parse+encap", || {
         PublicKey::try_from(pk.as_slice())

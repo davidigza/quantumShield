@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { MessageChannel, Worker } from 'node:worker_threads';
 import assert from 'node:assert/strict';
 import { build, preview } from 'vite';
 
@@ -22,16 +24,67 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as sdk from '@quantumshield/sdk';
 assert.deepEqual(Object.keys(sdk), ['initializeKem']);
+for (const path of ['dist/index.js','dist/wasm/quantumshield_web.js','package.json']) {
+  await assert.rejects(import('@quantumshield/sdk/'+path), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
+}
 const bytes = readFileSync(new URL(import.meta.resolve('@quantumshield/sdk/module.wasm')));
 const exports = WebAssembly.Module.exports(new WebAssembly.Module(bytes));
 assert(!exports.some(e => /recipient|encrypt|decrypt|run_vectors/i.test(e.name)));
 const kem = await sdk.initializeKem(bytes);
 const pair = kem.generateKeyPair();
-const r = kem.encapsulate(pair.publicKey());
-assert(pair.decapsulate(r.ciphertext).every((v,i)=>v===r.sharedSecret[i]));
-pair.dispose();
+try {
+  assert.deepEqual(Object.keys(pair).sort(), ['decapsulate','dispose','publicKey','withDecapsulation']);
+  const {ciphertext,sharedSecret} = kem.encapsulate(pair.publicKey());
+  let secret;
+  try {
+    secret = pair.decapsulate(ciphertext);
+    assert(secret.length === 32 && secret.every((v,i) => v === sharedSecret[i]));
+  } finally {
+    secret?.fill(0);
+    sharedSecret.fill(0);
+  }
+} finally {
+  pair.dispose();
+}
 `);
 execFileSync(process.execPath,['check.mjs'],{cwd,stdio:'inherit'});
+
+// Resolve both worker imports from the isolated tarball installation.
+async function checkNodeWorkers() {
+  const entry = resolve(cwd,'node-worker.mjs');
+  copyFileSync(new URL('./node-worker.mjs',import.meta.url),entry);
+  const {port1,port2} = new MessageChannel();
+  const workers = [];
+  async function run(port) {
+    const worker = new Worker(entry,{workerData:port,transferList:[port]});
+    workers.push(worker);
+    const reports = [];
+    worker.on('message',report => reports.push(report));
+    const [code] = await once(worker,'exit');
+    assert.equal(code,0,'Node worker failed to shut down cleanly');
+    assert.equal(reports.length,1);
+    const [{sent,received}] = reports;
+    assert(/^[a-f0-9]{64}$/.test(sent) && /^[a-f0-9]{64}$/.test(received));
+    return {sent,received};
+  }
+  let timer;
+  try {
+    const [a,b] = await Promise.race([
+      Promise.all([run(port1),run(port2)]),
+      new Promise((_,reject) => {
+        timer = setTimeout(() => reject(Error('Node worker timeout')),15000);
+      })
+    ]);
+    assert(a.sent !== b.sent && a.sent === b.received && b.sent === a.received,
+      'Node worker agreement failed');
+  } finally {
+    clearTimeout(timer);
+    await Promise.all(workers.filter(w => w.threadId !== -1).map(w => w.terminate()));
+  }
+}
+await checkNodeWorkers();
+console.log('Node worker_threads bidirectional agreement, disposal and shutdown OK');
+
 writeFileSync(cwd+'/consumer.ts',`
 import { initializeKem } from '@quantumshield/sdk';
 const kem = await initializeKem();
@@ -49,9 +102,10 @@ sharedSecret.fill(0);
 manual.dispose();
 document.body.textContent = 'KEM OK';
 `);
+copyFileSync(new URL('./type-contract.ts',import.meta.url),cwd+'/type-contract.ts');
 writeFileSync(cwd+'/tsconfig.json',JSON.stringify({
   compilerOptions:{strict:true,target:'ES2022',module:'NodeNext',noEmit:true},
-  files:['consumer.ts']
+  files:['consumer.ts','type-contract.ts']
 }));
 execFileSync(resolve('node_modules/.bin/tsc'), ['-p','.'],{cwd,stdio:'inherit'});
 console.log(pack.filename,pack.size,'bytes, clean install OK');

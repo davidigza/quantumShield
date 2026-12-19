@@ -28,18 +28,22 @@ def profiles(directory):
     require(seen == ROLES, f"Unexpected or missing agents: {seen ^ ROLES}")
 
 
-def queue(markdown):
+def plan(markdown):
     rows = {}
-    lines = [line for line in markdown.splitlines() if line.startswith("|")]
+    lines = [line.strip() for line in markdown.splitlines()
+             if "|" in line or re.match(r"^\s*[A-Z]+-[0-9]+\b", line)]
     require(len(lines) > 2 and lines[0].startswith("| ID |"), "Missing queue")
+    require(re.fullmatch(r"\|(?:\s*-{3,}\s*\|){6}", lines[1]), "Invalid queue separator")
     for line in lines[2:]:
-        require(line.endswith("|"), f"Unterminated row: {line}")
+        require(line.startswith("|") and line.endswith("|") and line.count("|") == 7,
+                f"Malformed queue row: {line}")
         name, priority, state, role, deps, check = map(str.strip, line[1:-1].split("|"))
         require(re.fullmatch(r"[A-Z]+-[0-9]+", name) and name not in rows, f"Invalid or duplicate ID {name}")
         require(priority in {"P0", "P1", "P2", "P3"}, f"Invalid priority for {name}")
         require(role in ROLES | {"coordinator"}, f"Unknown role for {name}")
         require(state in {"DONE", "BLOCKED", "ACTIVE", "READY"} and check, f"Incomplete row {name}")
         needed = [] if deps == "-" else [s.strip() for s in deps.split(",")]
+        require(len(needed) == len(set(needed)), f"Repeated prerequisite for {name}")
         rows[name] = (priority, state, role, needed, check)
 
     checked = set()
@@ -57,15 +61,32 @@ def queue(markdown):
 
     for name in rows:
         visit(name, set())
-    return [(name, *rows[name][:3], rows[name][4])
-            for name in sorted(rows, key=lambda k: rows[k][0])
-            if rows[name][1] in {"ACTIVE", "READY"}
-            and all(rows[x][1] == "DONE" for x in rows[name][3])]
+    eligible, deferred = [], []
+    for name in sorted(rows, key=lambda k: rows[k][0]):
+        priority, state, role, deps, check = rows[name]
+        if state == "DONE":
+            continue
+        pending = [dep for dep in deps if rows[dep][1] != "DONE"]
+        row = (name, priority, state, role, check)
+        if pending:
+            deferred.append((*row, "Requires " + ", ".join(pending)))
+        elif state == "BLOCKED":
+            deferred.append(row)
+        else:
+            eligible.append(row)
+    return eligible, deferred
+
+
+def queue(markdown):
+    return plan(markdown)[0]
 
 
 if __name__ == "__main__":
     profiles(ROOT / ".codex")
-    candidates = queue((ROOT / "BACKLOG.md").read_text())
+    candidates, deferred = plan((ROOT / "BACKLOG.md").read_text())
     print(f"{len(ROLES)} profiles validated. {len(candidates)} active or eligible items.")
     for row in candidates:
+        print(" | ".join(row))
+    print(f"{len(deferred)} blocked or waiting for prerequisites.")
+    for row in deferred:
         print(" | ".join(row))

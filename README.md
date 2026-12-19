@@ -2,7 +2,7 @@
 
 Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component establishes a shared secret. It does not encrypt a file, authenticate a sender or confirm that a ciphertext was valid. Use synthetic data only. No production release, external audit or certification exists.
 
-[Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Dependency checks](security/README.md) · [Migration](CHANGELOG.md)
+[Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Dependency checks](security/README.md) · [Reproducibility](docs/reproducibility.md) · [Migration](CHANGELOG.md)
 
 ## Local verification
 
@@ -13,7 +13,13 @@ npm ci --no-audit --ignore-scripts
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers"
 node node_modules/playwright/cli.js install chromium firefox webkit
 cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo clippy --locked --workspace --target wasm32-unknown-unknown -- -D warnings
+cargo clippy --locked --workspace --target wasm32-unknown-unknown --all-features -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features
+cargo test --locked -p quantumshield-core
 cargo test --locked --workspace
 cargo test --locked --workspace --all-features
 cargo build --locked -p quantumshield-core --target wasm32-unknown-unknown
