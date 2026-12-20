@@ -13,11 +13,11 @@
 
 ## Current objective for 0.1.0-rc.3
 
-Advance the private ML-KEM-768 SDK from local RC3 evidence to an independently reviewed candidate, then prepare a private 1.0.0 readiness report. Resume eligible work by priority in [the queue](BACKLOG.md). Record evidence and blockers per build in [STATUS.md](STATUS.md).
+Advance the private ML-KEM-768 SDK from verified RC3 builds to an independently reviewed candidate, then prepare a private 1.0.0 readiness report. Resume eligible work by priority in [the queue](BACKLOG.md). Record evidence and blockers per build in [STATUS.md](STATUS.md).
 
 | Track | Remaining work |
 | --- | --- |
-| Candidate CI | RC2 failed the hosted archive check. The [isolated experiment](security/audit/TEST_EVIDENCE.md#isolated-name-section-trial) matched on both hosts. RC3 is prepared locally. CI-04 requires an authorized immutable revision and passing hosted checks on its own pinned bytes. |
+| Candidate CI | CI-04 passed for [RC3 at 0fb7c71](https://github.com/davidigza/quantumShield/actions/runs/50641848317). Repeat for any changed candidate. |
 | Assessment | AUDIT-01 requires an authorized independent reviewer and agreed scope. For AUDIT-03, resolve each finding and obtain independent retest evidence. |
 | KEM decision | REL-10 reconciles the reviewed revision, CI, SBOM and rebuilt digests. Record any blocker to promotion. |
 | Devices | DEVICE-01 requires a fresh [Safari run](docs/iphone.md) on RC3. The iPhone 15 Pro result covers RC1 only. DEVICE-02 requires [Chrome on physical Android](docs/android.md). Capture each matching JSON report, model, date, OS and browser versions. |

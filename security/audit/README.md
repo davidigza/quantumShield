@@ -11,7 +11,17 @@ The candidate exercises the raw key establishment API. The mobile diagnostic is 
 
 ## Private digest inventory
 
-After [building and verifying RC3](../../docs/reproducibility.md), generate the component lists with `python3 -B security/sbom.py`, then run `python3 -B scripts/audit_inventory.py`. The schema 2 report in `target/audit-inventory.json` records fixed repository-relative paths and hashes, the archive digest, its eight member hashes and both CycloneDX file digests. The inventory runs `python3 -B security/sbom.py --check` to compare both lists byte for byte with fresh output from the local WASM, locked dependency graph and npm lockfile. Missing or stale lists stop the check without updating the report. The npm list covers development tools. A local draft reports UNVERIFIED with a null revision. For a reviewed commit use the full ID below.
+After [building and verifying RC3](../../docs/reproducibility.md), prepare a local draft in a trusted, idle workspace. Preserve any previous evidence before regenerating inputs.
+
+```sh
+python3 -B security/sbom.py
+python3 -B security/review_bundle.py dist/quantumshield-sdk-0.1.0-rc.3.tgz
+python3 -B scripts/audit_inventory.py
+```
+
+The schema 3 report in `target/audit-inventory.json` records fixed repository-relative paths and hashes, the archive digest, its eight member hashes, both CycloneDX file digests and the SHA-256 of `target/attribution-review.json`. Both generators run again with `--check` inside the inventory command. They compare existing files byte for byte against fresh output without rewriting them. Missing or stale evidence stops inventory generation. The npm list covers development tools. The private attribution report covers registry inputs to the WASM build. See [RC3 review limits](TEST_EVIDENCE.md#rc3-attribution-coverage).
+
+A local draft reports UNVERIFIED with a null revision. For a reviewed commit use the full ID below.
 
 ```sh
 python3 -B scripts/audit_inventory.py --revision "${REVIEWED_COMMIT:?Set the reviewed commit ID}"

@@ -1,8 +1,10 @@
 # SDK candidate evidence and release decision
 
-## RC3 · local candidate
+## RC3 verification
 
-Private 0.1.0-rc.3 was built on macOS ARM64 from the working tree based on fb2096e. That Git revision identifies the previous candidate. The local inventory is a draft with a null revision. No hosted run, physical device report or independent assessment covers RC3 yet.
+Private SDK 0.1.0-rc.3 matches revision `0fb7c7116d7fa60e5c8d0d863b5caa637df08584`. All six [hosted jobs](https://github.com/davidigza/quantumShield/actions/runs/50641848317) passed for that push to main. Native targets covered Windows, macOS and Ubuntu x64 and ARM64. Dependencies passed. The [Linux web job](https://github.com/davidigza/quantumShield/actions/runs/50641848317/job/156263576894) verified the full archive digest against the reviewed macOS build, both clean builds, the binding generator and source revision. Package, browser, worker, lifecycle, demo and inventory checks also passed. The later local cryptographic inventory and vault proposals are outside this run.
+
+The revision-specific inventory below was generated locally using that commit in an isolated directory and the existing candidate files. The check matched 83 source files against Git, eight package members, the archive and both component lists. Regenerating the diagnostic ZIP and attribution report from that revision produced the same hashes as the local originals. This inventory is unsigned. Use the reviewed revision when reproducing it. A working-tree draft may have a different file list and a null revision.
 
 | Local artifact | SHA-256 |
 | --- | --- |
@@ -12,13 +14,21 @@ Private 0.1.0-rc.3 was built on macOS ARM64 from the working tree based on fb209
 | target/attribution-review.json | 29a3a39da904e2426e43b3e8fb9aa4db9ba2b7c668d5427ff135362350359b7d |
 | target/wasm-build.cdx.json | 6d44bc9ae8f4cd31b160e3d44ddbffeca96beca5e0467db8a1427ac1e51cd5cc |
 | target/npm-dev.cdx.json | a6d2261051a41f3a556d35e2dc87323cc95803bd154676f15a6398c970b7b81f |
-| target/audit-inventory.json | 813d2b843f236112f51d7f43c177624f8b7f4e90ebef3f52248931e4929cac64 |
+| target/audit-inventory-0fb7c7116d7fa60e5c8d0d863b5caa637df08584.json | df8742e0bcf0afc55f456745fcfd20fcd700463f87afb6c2b457f28f4e7b4088 |
 
 * Two clean builds and two additional [CLI comparison builds](../../docs/reproducibility.md#name-section-comparison) matched all eight members and the complete 29,722-byte archive. Only package.json and the 53,994-byte WASM differ from RC2. The WASM matches the earlier isolated trial. Its package version and archive digest are new.
 * The isolated core, default workspace, all features, formatting, Clippy on native and WASM, rustdoc and the pinned 80-case ACVP fixture check passed. The separate WASM harness ran those vectors. Native Rust, Node OpenSSL and experimental Node Web Crypto passed exchange tests. The Node interfaces share the same crypto stack.
 * The installed package matched the candidate. Node workers, Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 passed interoperability, lifecycle and module worker tests. All 15 desktop diagnostic scenarios passed. The Chrome QS01 regression was separate. See [measurements](../../benchmarks/rc3.md) for the local sampling limits.
 * The staged ZIP matched its nine files. Synthetic RC2 report fields were rejected against RC3. Obtain fresh [Safari](../../docs/iphone.md) and [Chrome](../../docs/android.md) reports with physical device details before mobile claims.
-* Both component lists passed offline schema checks. Attribution review and independent assessment remain open. Require hosted verification of the full RC3 digest on an immutable revision before promotion.
+* Both component lists passed offline schema checks. Attribution review and independent assessment remain open. Repeat hosted verification if the candidate changes.
+
+### RC3 attribution coverage
+
+The private report above matches the RC3 archive. All 30 registry inputs (22 normal and eight build dependencies) matched the WASM component list by name, version, SHA-256, scope and declared license expression. Archive checksums matched Cargo.lock. The remaining two components are the local core and web crates.
+
+Each registry input has LICENSE-APACHE and LICENSE-MIT. The 63 files also include COPYRIGHT for rand_core 0.10.1, LICENSE for typenum 1.20.1 and LICENSE-UNICODE for unicode-ident 1.0.27. Retain all three additional files for review. The inventory describes build inputs. Linkage, generated bindings, toolchain contributions, license choices and distribution obligations still require review.
+
+The [schema 3 inventory check](README.md#private-digest-inventory) was added locally after the hosted run. The revision-specific inventory above retains schema 2.
 
 ## RC2 · 2026-12-20
 
@@ -94,4 +104,4 @@ See the [RC1 component and attribution review](RC1_COMPONENTS.md) for missing di
 
 ## Decision
 
-Internal evaluation only. Obtain fresh hosted checks for an immutable candidate, independent review, appropriate attribution and advisory review, and verified delivery provenance before release. The physical run covers only the reported configuration. Repeat the test on RC2 and record the Safari version before closing DEVICE-01. Production use remains blocked pending external assessment and remediation. A change to this candidate requires fresh evidence.
+Internal evaluation only. Hosted checks passed for the exact RC3 revision above. Independent assessment, remediation and retesting, distribution and advisory review, and verified delivery provenance remain required before release. The physical iPhone report covers RC1 only. Repeat on RC3 with the Safari version recorded and obtain a physical Android Chrome result. No publication or external handoff has been authorized.

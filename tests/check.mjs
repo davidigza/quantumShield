@@ -10,56 +10,75 @@ export function check(kem, vectors) {
   }
   const eq = (a,b) => a.length === b.length && a.every((v,i) => v === b[i]);
   const key = kem.generateKeyPair();
-  const pk = key.publicKey();
-
-  // Inject a host failure only for these synchronous calls in the current realm.
-  const provider = globalThis.crypto;
-  const own = Object.getOwnPropertyDescriptor(provider, 'getRandomValues');
-  let attempts = 0;
-  Object.defineProperty(provider, 'getRandomValues', {
-    configurable: true,
-    value() {
-      attempts++;
-      throw new DOMException('Test entropy failure', 'OperationError');
-    }
-  });
+  let ciphertext;
   try {
-    fails(() => kem.generateKeyPair(), 'Entropy unavailable');
-    require(attempts > 0);
-    const before = attempts;
-    fails(() => kem.encapsulate(pk), 'Entropy unavailable');
-    require(attempts > before);
+    const pk = key.publicKey();
+
+    // Inject a host failure only for these synchronous calls in the current realm.
+    const provider = globalThis.crypto;
+    const own = Object.getOwnPropertyDescriptor(provider, 'getRandomValues');
+    let attempts = 0;
+    Object.defineProperty(provider, 'getRandomValues', {
+      configurable: true,
+      value() {
+        attempts++;
+        throw new DOMException('Test entropy failure', 'OperationError');
+      }
+    });
+    try {
+      fails(() => kem.generateKeyPair(), 'Entropy unavailable');
+      require(attempts > 0);
+      const before = attempts;
+      fails(() => kem.encapsulate(pk), 'Entropy unavailable');
+      require(attempts > before);
+    } finally {
+      if (own) Object.defineProperty(provider, 'getRandomValues', own);
+      else delete provider.getRandomValues;
+    }
+    // Both operations must recover on this same instance after restoration.
+    const fresh = kem.generateKeyPair();
+    try { require(!eq(pk, fresh.publicKey())); }
+    finally { fresh.dispose(); }
+    const packet = kem.encapsulate(pk);
+    ciphertext = packet.ciphertext;
+    const sharedSecret = packet.sharedSecret;
+    let received, rejected, repeated;
+    try {
+      require(pk.length === 1184 && ciphertext.length === 1088 && sharedSecret.length === 32);
+      received = key.decapsulate(ciphertext);
+      require(eq(received, sharedSecret));
+      const second = kem.encapsulate(pk);
+      second.sharedSecret.fill(0);
+      require(!eq(second.ciphertext, ciphertext));
+      ciphertext[0] ^= 1;
+      rejected = key.decapsulate(ciphertext);
+      repeated = key.decapsulate(ciphertext);
+      require(!eq(rejected, sharedSecret) && eq(rejected, repeated));
+    } finally {
+      sharedSecret.fill(0);
+      received?.fill(0);
+      rejected?.fill(0);
+      repeated?.fill(0);
+    }
+    for (const n of [0,1087,1089,1183,1185]) {
+      fails(() => key.decapsulate(new Uint8Array(n)),'1088');
+      fails(() => kem.encapsulate(new Uint8Array(n)),'1184');
+    }
+    for (const [bytes, valid] of vectors) {
+      const run = () => kem.encapsulate(Uint8Array.from(bytes));
+      if (valid) run().sharedSecret.fill(0);
+      else fails(run,'Invalid public key');
+    }
   } finally {
-    if (own) Object.defineProperty(provider, 'getRandomValues', own);
-    else delete provider.getRandomValues;
+    key.dispose();
   }
-  // Both operations must recover on this same instance after restoration.
-  const fresh = kem.generateKeyPair();
-  try { require(!eq(pk, fresh.publicKey())); }
-  finally { fresh.dispose(); }
-  const { ciphertext, sharedSecret } = kem.encapsulate(pk);
-  require(pk.length === 1184 && ciphertext.length === 1088 && sharedSecret.length === 32);
-  require(eq(key.decapsulate(ciphertext),sharedSecret));
-  require(!eq(kem.encapsulate(pk).ciphertext, ciphertext));
-  ciphertext[0] ^= 1;
-  const rejected = key.decapsulate(ciphertext);
-  require(!eq(rejected,sharedSecret) && eq(rejected,key.decapsulate(ciphertext)));
-  for (const n of [0,1087,1089,1183,1185]) {
-    fails(() => key.decapsulate(new Uint8Array(n)),'1088');
-    fails(() => kem.encapsulate(new Uint8Array(n)),'1184');
-  }
-  for (const [bytes, valid] of vectors) {
-    const run = () => kem.encapsulate(Uint8Array.from(bytes));
-    if (valid) run();
-    else fails(run,'Invalid public key');
-  }
-  key.dispose();
   key.dispose();
   fails(() => key.publicKey(),'disposed');
   fails(() => key.decapsulate(ciphertext),'disposed');
 }
 
 export async function lifecycle(kem) {
+  await sharedKeySchedules(kem);
   function require(ok) { if (!ok) throw Error('Lifecycle invariant failed'); }
   function fails(callback, pattern) {
     try { callback(); } catch (error) {
@@ -150,10 +169,14 @@ export async function lifecycle(kem) {
     const view = sliced.subarray(8,1192);
     Object.defineProperty(view,'length',{get(){ throw Error('Unexpected length getter'); }});
     const result = kem.encapsulate(view);
-    const recovered = key.decapsulate(result.ciphertext);
-    require(recovered.every((b,i) => result.sharedSecret[i] === b));
-    result.sharedSecret.fill(0);
-    recovered.fill(0);
+    let recovered;
+    try {
+      recovered = key.decapsulate(result.ciphertext);
+      require(recovered.every((b,i) => result.sharedSecret[i] === b));
+    } finally {
+      result.sharedSecret.fill(0);
+      recovered?.fill(0);
+    }
     const detached = new Uint8Array(1088);
     structuredClone(detached, {transfer:[detached.buffer]});
     fails(() => key.decapsulate(detached), /1088/);
@@ -168,4 +191,65 @@ export async function lifecycle(kem) {
       });
     });
   })));
+}
+
+// Enumerate 6 settlement orders × 4 disposal positions × 8 rejection masks.
+// Only the schedule is deterministic. Use the SDK's normal entropy source.
+async function sharedKeySchedules(kem) {
+  const orders = [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]];
+  for (const order of orders) for (let disposeAt = 0; disposeAt <= 3; disposeAt++) {
+    for (let mask = 0; mask < 8; mask++) {
+      const key = kem.generateKeyPair();
+      const slots = [];
+      function expect(ok) {
+        if (!ok) throw Error(`Shared key lifecycle failed (${order}, ${disposeAt}, ${mask})`);
+      }
+      try {
+        const pk = key.publicKey();
+        for (const i of order.keys()) {
+          const slot = kem.encapsulate(pk);
+          slots.push(slot);
+          const gate = new Promise(resolve => { slot.release = resolve; });
+          const reason = Error('Synthetic callback rejection');
+          slot.done = key.withDecapsulation(slot.ciphertext, async view => {
+            slot.view = view;
+            await gate;
+            if (mask & (1 << i)) throw reason;
+            return i;
+          }).then(value => value === i && !(mask & (1 << i)),
+                  error => error === reason && !!(mask & (1 << i)));
+        }
+        function checkViews() {
+          for (const {view, sharedSecret, settled} of slots) {
+            expect(view?.byteLength === 32 && sharedSecret.some(Boolean));
+            expect(view.every((byte, i) => byte === (settled ? 0 : sharedSecret[i])));
+          }
+        }
+        for (let step = 0; step <= 3; step++) {
+          checkViews();
+          if (step === disposeAt) {
+            key.dispose();
+            let invoked = false;
+            const rejected = await key.withDecapsulation(slots[0].ciphertext, () => {
+              invoked = true;
+            }).then(() => false, error => /Key disposed/.test(error.message));
+            expect(rejected && !invoked);
+            checkViews();
+          }
+          if (step === 3) break;
+          const slot = slots[order[step]];
+          slot.release();
+          expect(await slot.done);
+          slot.settled = true;
+        }
+      } finally {
+        for (const slot of slots) {
+          slot.release();
+          slot.sharedSecret.fill(0);
+        }
+        await Promise.allSettled(slots.map(slot => slot.done));
+        key.dispose();
+      }
+    }
+  }
 }

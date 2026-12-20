@@ -72,14 +72,24 @@ def bundle(candidate):
     return (json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
-    candidate = parser.parse_args().candidate
+    parser.add_argument("--check", action="store_true", help="Compare existing evidence without writing")
+    args = parser.parse_args()
+    candidate = args.candidate
     output = ROOT / "target/attribution-review.json"
     enforce(candidate.resolve() != output.resolve(), "Archive and output must be distinct")
     payload = bundle(candidate)
+    if args.check:
+        enforce(output.is_file() and not output.is_symlink() and output.stat().st_nlink == 1
+                and output.read_bytes() == payload, "Missing or stale attribution report")
+        return
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as staged:
         staged.write(payload)
     Path(staged.name).replace(output)
     print(output.relative_to(ROOT), sha256(output))
+
+
+if __name__ == "__main__":
+    main()

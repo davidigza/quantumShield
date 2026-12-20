@@ -28,7 +28,7 @@ SCOPE = {
         security/inventory.py security/check_npm.py security/verify_files.py security/verify_npm.py
         security/review_bundle.py security/sbom.py security/validate_sbom.py
         security/test_inventory.py security/test_check_npm.py security/test_verify_npm.py
-        security/test_review_bundle.py security/test_sbom.py
+        security/test_review_bundle.py security/test_sbom.py security/cbom.py security/test_cbom.py
     """.split(),
     "test": """
         crates/core/examples/interop.rs crates/core/tests/acvp.rs crates/core/tests/provider_boundary.rs
@@ -82,7 +82,14 @@ def inventory(root, manifest, archive, revision=None):
     sboms = {path: file_digest(root, path) for path in
              ("target/wasm-build.cdx.json", "target/npm-dev.cdx.json")}
     subprocess.run([sys.executable, "-B", "security/sbom.py", "--check"], cwd=root, check=True)
-    return {"schema": 2, "sbomSha256": sboms, "purpose": "Internal review only. No disclosure approval.",
+    attribution = "target/attribution-review.json"
+    digest = file_digest(root, attribution)
+    subprocess.run([sys.executable, "-B", "security/review_bundle.py", archive, "--check"],
+                   cwd=root, check=True)
+    if file_digest(root, attribution) != digest:
+        raise ValueError("Attribution changed during verification")
+    return {"schema": 3, "sbomSha256": sboms, "attributionSha256": digest,
+            "purpose": "Internal review only. No disclosure approval.",
             "revision": revision, "sourceSha256": sections, "archiveSha256": PIN,
             "memberSha256": manifest["first"]["files"]}
 

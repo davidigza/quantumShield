@@ -24,6 +24,8 @@ class InventoryTests(unittest.TestCase):
         self.verify = self.enterContext(patch("audit_inventory.verify"))
         self.run_check = self.enterContext(patch("audit_inventory.subprocess.run"))
         (self.root / "target").mkdir()
+        self.attribution = self.root / "target/attribution-review.json"
+        self.attribution.write_bytes(b"notices")
         for name in ("npm-dev", "wasm-build"):
             (self.root / "target" / (name + ".cdx.json")).write_bytes(name.encode())
         self.manifest = {"inputs": {"source": sha256(b"source").hexdigest()},
@@ -42,12 +44,16 @@ class InventoryTests(unittest.TestCase):
 
     def test_component_evidence(self):
         result = self.render()
-        self.assertEqual(result["schema"], 2)
+        self.assertEqual(result["schema"], 3)
         self.assertEqual(result["sbomSha256"], {
             f"target/{name}.cdx.json": sha256(name.encode()).hexdigest()
             for name in ("npm-dev", "wasm-build")
         })
-        self.run_check.assert_called_once_with(
+        self.assertEqual(result["attributionSha256"], sha256(b"notices").hexdigest())
+        self.run_check.assert_called_with(
+            [sys.executable, "-B", "security/review_bundle.py", "sdk.tgz", "--check"],
+            cwd=self.root, check=True)
+        self.run_check.assert_any_call(
             [sys.executable, "-B", "security/sbom.py", "--check"], cwd=self.root, check=True)
         self.run_check.side_effect = subprocess.CalledProcessError(1, "sbom")
         with self.assertRaises(subprocess.CalledProcessError):
@@ -56,12 +62,24 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "npm-dev"):
             self.render()
 
+    def test_attribution_drift(self):
+        def change(command, **kwargs):
+            if "security/review_bundle.py" in command:
+                self.attribution.write_bytes(b"changed")
+
+        self.run_check.side_effect = change
+        with self.assertRaisesRegex(ValueError, "Attribution changed"):
+            self.render()
+        self.attribution.rename(self.root / "prior")
+        with self.assertRaisesRegex(ValueError, "attribution-review"):
+            self.render()
+
     def test_failed_check_preserves_inventory(self):
         manifest = self.root / "target/sdk-reproducibility.json"
         manifest.write_text(json.dumps(self.manifest))
         previous = manifest.with_name("audit-inventory.json")
         previous.write_bytes(b"prior report")
-        self.run_check.side_effect = subprocess.CalledProcessError(1, "sbom")
+        self.run_check.side_effect = [None, subprocess.CalledProcessError(1, "attribution")]
         with patch.multiple("audit_inventory", ROOT=self.root, OUTPUT=manifest, ARCHIVE="sdk.tgz"), \
                 patch.object(sys, "argv", ["audit_inventory.py"]), \
                 self.assertRaises(subprocess.CalledProcessError):

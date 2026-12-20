@@ -1,16 +1,54 @@
 # Engineering status · 2026-12-20
 
+## QA-20 · test driver cleanup
+
+The shared KEM checks now clear manually owned secret views after agreement, repeat encapsulation, implicit rejection and valid vector checks. Native exchange cleanup starts as soon as the peer returns its outbound secret. Node and browser peer keys are released on exchange failure. Node regression cases checked a forced agreement mismatch, a peer open failure, a wrong secret length and a rejected send. They verified zeroed returned views, the assembled frame on send failure and key disposal on comparison failure. This evidence covers accessible test buffers only. Pipe, runtime and browser automation copies remain outside its scope.
+
+Passed `npm run test:kem` and the QA-19 browser command with the same engines and workers. The 80 WASM vectors, native exchange, OpenSSL and experimental Node Web Crypto checks passed. The local draft from `python3 -B scripts/audit_inventory.py` now has SHA-256 `2b7b542aedfd55001c9e24d1bcc65913ac39cc0cb05dd577a8c243ce3f3061cf` with an unverified revision. No SDK bytes changed.
+
+## QA-19 · shared key lifecycle
+
+`PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers" CARGO_NET_OFFLINE=true npm_config_offline=true npm run test:browsers` passed after allowing the test server to bind to loopback. Node 24.22.0 and each page and two module workers in Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 ran 192 schedules each. Three simultaneous callbacks borrowed secrets from one key. All six completion orders, four disposal positions and eight success/rejection combinations preserved pending views, cleared settled views and rejected new work after disposal. This covers JS view contents under controlled scheduling. Physical memory erasure and device behavior remain outside the test.
+
+The same run passed 80 ACVP cases, native and independent peer exchanges and browser memory checks. Node marked the Web Crypto ML-KEM API experimental. The new test changes the local schema 3 draft from REL-21. Running `python3 -B scripts/audit_inventory.py` produced `b698a1b0ea62b158f428817602214435502e46001ec6ce4c8129b8003c8aec1a` with an unverified revision. The SDK and hosted evidence are unchanged.
+
+## REL-21 · local RC3 attribution verification
+
+The [RC3 input comparison](security/audit/TEST_EVIDENCE.md#rc3-attribution-coverage) covered 30 external crates and 63 notice files. The schema 3 draft from `python3 -B scripts/audit_inventory.py` has SHA-256 `9f60ab282fa5345592932e3e90709c4e5e3c2cc569f4a3e0ac31f75e1d8d94a0` and an unverified revision. The archived schema 2 inventory for 0fb7c71 remains unchanged. Repeat the new checks on the next authorized immutable revision before handoff.
+
+Passed `python3 -B -m unittest discover -s security` (30 tests) and `python3 -B -m unittest discover -s scripts` (58 tests), including missing, altered and concurrently changed attribution evidence and preservation of prior output on failure.
+
+## Architecture investigations
+
+VAULT-01. The [local vault threat model](docs/vault-threat-model.md) incorporates the internal boundary review. Checked local links and coverage of the KEK and DEK lifecycle, authorization, plaintext exposure, compromised hosts, device loss, enrollment changes, rollback and cancellation. The six scenario groups are proposed acceptance cases. No adapter or physical validation is implied.
+
+CBOM-01. The [local inventory](security/README.md#local-cryptographic-inventory) separated SDK, QS01 and ACVP exports and provider roles. Generation and read-only comparison matched SHA-256 `42c2f0e716135bcee043b2bf443d63f68b163982b41197b78350df51b09d4d6b`. The 29 security and 57 script tests passed, including stale data and scope rejection. CI YAML parsed locally. The updated draft review inventory SHA-256 is `9b2b14c486075d697ddad4f773df2a4d680af310850e962fa9a0363b97da5008`. These local changes are uncommitted. No hosted result applies.
+
+STD-04. [Hybrid profile review](research/hybrid-profiles.md) completed. Verified the distinct AES-256 profile identifiers in draft 08, OpenMLS traits and MLS++ source snapshots. Defer adoption pending a compatible, pinned peer pair and a service model decision. No hybrid exchange was tested.
+
+VAULT-02. The [platform review](docs/vault-platforms.md) maps native Apple and Android authorization and key exposure separately from WebAuthn. Reviewed the platform matrix, primary links and dedicated test requirements. No physical vault run or capability claim. Require explicit provider capability checks before enrollment.
+
+VAULT-03. Extracted the [vault contract](docs/vault-api.md) snippets into temporary files. Rust 2024 metadata compilation with warnings denied and TypeScript strict ES2022 checking passed. Compared all six method names and 13 failure codes across both drafts. Local documentation links resolved. This checks the contract shapes only. VAULT-04 requires an approved platform, storage and recovery policy, scope and dedicated device tests.
+
+STD-05. [Artifact signing assessment](research/artifact-signing.md) recommends deferral pending a trusted signing identity, revocation policy and two interoperable verification stacks. The RFC Editor JSON data confirmed RFC 9881 errata 8699 and 8700 and RFC 9882 erratum 9170 held for document update. No signature or trust policy was introduced.
+
 ## Objective checkpoint
 
-OPS-04 aligned the [current objective](ROADMAP.md#current-objective-for-010-rc3) with all nine remaining queue IDs. Each appears once in the objective. All linked files exist.
+OPS-05 added eight [architecture proposals](BACKLOG.md#architecture-proposals) outside the nine existing release items. Six proposals are now documented or implemented. VAULT-04 awaits an approved pilot and QA-18 depends on API-02. All existing queue rows and prerequisites were preserved. All six work queue tests passed and the planner validated six specialist profiles.
 
-## Local RC3 checkpoint
+OPS-04 mapped the nine release items to the [RC3 objective](ROADMAP.md#current-objective-for-010-rc3).
 
-REL-20 completed locally on main based on fb2096e. See [artifact digests and limits](security/audit/TEST_EVIDENCE.md#rc3--local-candidate). The previous RC2 archive and diagnostic ZIP retained their hashes. Prior local review files, SDK outputs and diagnostic tree are under target/rc2-preserved. The current mobile tree is target/diagnostic. No release, hosted verification or external handoff has been performed for RC3.
+## RC3 verification
 
-* `npm run candidate` and `python3 -B scripts/test_name_trial.py` passed. The CLI comparison is now a required web job step. Run with the reviewed CLI on PATH. The workflow parsed locally. It still requires a real run.
+CI-04 completed. Main and the [successful push run](https://github.com/davidigza/quantumShield/actions/runs/50641848317) both identify `0fb7c7116d7fa60e5c8d0d863b5caa637df08584`. Verified all six job conclusions and the individual web comparison, revision, CLI, inventory and browser steps. The reviewed workflow pins the complete RC3 archive. Later local changes require separate checks.
+
+Replayed `scripts/reproduce_sdk.py --verify-only` with the exact revision and digest, then `scripts/audit_inventory.py --revision 0fb7c7116d7fa60e5c8d0d863b5caa637df08584` on the isolated Git archive using local build evidence and artifacts. The 83-file inventory hash is `df8742e0bcf0afc55f456745fcfd20fcd700463f87afb6c2b457f28f4e7b4088`. The [evidence table](security/audit/TEST_EVIDENCE.md#rc3-verification) distinguishes this saved copy from the current local draft. The diagnostic ZIP and attribution report reproduced exactly.
+
+REL-20 completed locally on main based on fb2096e. See [artifact digests and limits](security/audit/TEST_EVIDENCE.md#rc3-verification). The previous RC2 archive and diagnostic ZIP retained their hashes. Prior local review files, SDK outputs and diagnostic tree are under target/rc2-preserved. The current mobile tree is target/diagnostic. No release or external audit handoff has been performed.
+
+* `npm run candidate` and `python3 -B scripts/test_name_trial.py` passed. The CLI comparison is now a required web job step. Run with the reviewed CLI on PATH. The hosted RC3 workflow subsequently passed.
 * `python3 -B -m unittest discover -s scripts` passed 57 tests, security passed 25 and benchmarks passed 5. Rust formatting, tests, native and WASM Clippy and all-feature rustdoc passed. The [browser checks](README.md#local-verification) and installed package tests passed on the local host.
-* The [serial measurement report](benchmarks/rc3.md) in target/rc3-performance.json had SHA-256 `3d46ee19d1a16891bc4fb284d93b9f3c1c4711d648b6b114ad4e53d53862edf6`. Regenerate the audit inventory with an authorized immutable revision before any assessment. Physical Android and iPhone runs remain outstanding.
+* The [serial measurement report](benchmarks/rc3.md) in target/rc3-performance.json had SHA-256 `3d46ee19d1a16891bc4fb284d93b9f3c1c4711d648b6b114ad4e53d53862edf6`. Use the revision-specific inventory for RC3. Physical Android and iPhone runs remain outstanding.
 
 ## Release investigation · 2026-12-20
 

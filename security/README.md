@@ -74,3 +74,19 @@ PYTHONPATH="$PWD/target/schema-validator" python3.13 -B security/validate_sbom.p
 ```
 
 The validator checks schema digests and resolves references locally. Structural validation does not check license obligations, identifiers, provenance or inventory completeness.
+
+## Local cryptographic inventory
+
+After `npm run candidate` and generating both component lists, run from the repository root with Node and locked Cargo inputs available.
+
+```sh
+python3 -B security/test_cbom.py
+python3 -B security/cbom.py
+python3 -B security/cbom.py --check
+```
+
+The project-specific `target/crypto-inventory.json` records three WASM digests. The SDK is tied to the pinned npm archive, its build manifest, the Cargo lock and the checked WASM SBOM. The QS01 demo and ACVP harness are separate local outputs. CI selects its own archive with `--ci-archive`. Check mode regenerates the expected bytes in memory and rejects any difference without rewriting the report.
+
+The mapping covers API-level algorithms in [the KEM](../crates/core/src/kem.rs), [QS01](../crates/core/src/qs01.rs) and [fixture tests](../crates/core/tests/acvp.rs). The provider versions come from locked normal dependency graphs. The sizes describe encodings and inputs, including the test-only expanded decapsulation key in [FIPS 203, Table 3](https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.203.pdf). No key values, event streams or device metadata are collected. Node inspects module exports without instantiating the modules.
+
+Review this mapping after any provider, export, parameter or feature change. It cannot discover internal primitives or prove that a dependency survived linking. Export checks cannot establish provenance or freshness of demo and test builds. Rebuild them from reviewed inputs before generating a new baseline. This JSON supplements the CycloneDX lists and makes no schema compliance or runtime attestation claim.

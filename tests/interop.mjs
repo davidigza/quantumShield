@@ -46,24 +46,52 @@ async function exchangeWithNative(peer) {
     assert.equal(publicKey.length,1184);
     child.stdin.write(publicKey);
     const ct = await read(1088);
-    const [reply, sent] = await peer.seal(pk);
-    const received = await peer.open(ct);
+    await nativeResponse(peer, pk, ct, async message => {
+      child.stdin.end(message);
+      assert.equal((await result)[0],0);
+    });
+  } finally { child.kill(); }
+}
+
+async function nativeResponse(peer, pk, ct, send) {
+  const [reply, sent] = await peer.seal(pk);
+  let received, message;
+  try {
+    received = await peer.open(ct);
     assert.equal(reply.length,1088);
     assert.equal(received.length,32);
     assert.equal(sent.length,32);
-    const message = Buffer.alloc(1088 + 64);
-    try {
-      message.set(reply);
-      message.set(received,1088);
-      message.set(sent,1120);
-      child.stdin.end(message);
-      assert.equal((await result)[0],0);
-    } finally {
-      message.fill(0);
-      received.fill(0);
-      sent.fill(0);
+    message = Buffer.alloc(1088 + 64);
+    message.set(reply);
+    message.set(received,1088);
+    message.set(sent,1120);
+    await send(message);
+  } finally {
+    message?.fill(0);
+    received?.fill(0);
+    sent.fill(0);
+  }
+}
+
+// Keep references only to synthetic sentinel buffers for cleanup checks.
+for (const stage of ['open', 'length', 'send']) {
+  const sent = Buffer.alloc(32, 1);
+  const received = Buffer.alloc(stage === 'length' ? 31 : 32, 2);
+  const failure = Error('Synthetic peer failure');
+  let frame;
+  await assert.rejects(nativeResponse({
+    seal: () => [Buffer.alloc(1088), sent],
+    open: () => {
+      if (stage === 'open') throw failure;
+      return received;
     }
-  } finally { child.kill(); }
+  }, null, null, async message => {
+    frame = message;
+    throw failure;
+  }), error => stage === 'length' ? error.code === 'ERR_ASSERTION' : error === failure);
+  assert(sent.every(byte => byte === 0));
+  if (stage !== 'open') assert(received.every(byte => byte === 0));
+  if (stage === 'send') assert(frame.every(byte => byte === 0));
 }
 
 function openSslPeer() {
@@ -135,19 +163,44 @@ console.log('Native Rust with Node OpenSSL and Web Crypto bidirectional ML-KEM-7
 
 await assert.rejects(initializeKem(new Uint8Array([0,1,2])), WebAssembly.CompileError);
 const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);
+// Fail the first agreement comparison and inspect only cleanup, never secret values.
+{
+  let outbound, inbound, held;
+  assert.throws(() => check({
+    generateKeyPair() {
+      const pair = kem.generateKeyPair();
+      if (held) return pair;
+      held = pair;
+      return {...pair, decapsulate(ciphertext) {
+        inbound = pair.decapsulate(ciphertext);
+        inbound[0] ^= 1;
+        return inbound;
+      }};
+    },
+    encapsulate(pk) {
+      const packet = kem.encapsulate(pk);
+      outbound = packet.sharedSecret;
+      return packet;
+    }
+  }, vectors), /KEM invariant failed/);
+  assert.throws(() => held.publicKey(), /Key disposed/);
+  for (const view of [outbound, inbound]) {
+    assert(view.byteLength === 32 && view.every(byte => byte === 0));
+  }
+}
 check(kem,vectors);
 await lifecycle(kem);
-const key = kem.generateKeyPair();
-await exchange({
-  publicKey: () => key.publicKey(),
-  open: ct => key.decapsulate(ct),
-  seal: pk => {
-    const result = kem.encapsulate(pk);
-    return [result.ciphertext,result.sharedSecret];
-  }
+const pk = await kem.withKeyPair(async key => {
+  await exchange({
+    publicKey: () => key.publicKey(),
+    open: ct => key.decapsulate(ct),
+    seal: pk => {
+      const result = kem.encapsulate(pk);
+      return [result.ciphertext,result.sharedSecret];
+    }
+  });
+  return key.publicKey();
 });
-const pk = key.publicKey();
-key.dispose();
 const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis,'crypto');
 try {
   Object.defineProperty(globalThis,'crypto',{value:undefined,configurable:true});
@@ -233,21 +286,24 @@ async function browserTest(engine,url) {
       await Promise.all(Array.from({length: 2},exchangeWithWorker));
       globalThis.key = kem.generateKeyPair();
     },vectors);
-    await exchange({
-      publicKey: () => page.evaluate(() => [...key.publicKey()]),
-      async open(ct) {
-        const bytes = await page.evaluate(c =>
-          key.withDecapsulation(Uint8Array.from(c), secret => [...secret]), [...ct]);
-        try { return Uint8Array.from(bytes); } finally { bytes.fill(0); }
-      },
-      async seal(pk) {
-        const [ciphertext, bytes] = await page.evaluate(p =>
-          kem.withEncapsulation(Uint8Array.from(p), result =>
-            [[...result.ciphertext], [...result.sharedSecret]]), [...pk]);
-        try { return [ciphertext, Uint8Array.from(bytes)]; } finally { bytes.fill(0); }
-      }
-    });
-    await page.evaluate(() => key.dispose());
+    try {
+      await exchange({
+        publicKey: () => page.evaluate(() => [...key.publicKey()]),
+        async open(ct) {
+          const bytes = await page.evaluate(c =>
+            key.withDecapsulation(Uint8Array.from(c), secret => [...secret]), [...ct]);
+          try { return Uint8Array.from(bytes); } finally { bytes.fill(0); }
+        },
+        async seal(pk) {
+          const [ciphertext, bytes] = await page.evaluate(p =>
+            kem.withEncapsulation(Uint8Array.from(p), result =>
+              [[...result.ciphertext], [...result.sharedSecret]]), [...pk]);
+          try { return [ciphertext, Uint8Array.from(bytes)]; } finally { bytes.fill(0); }
+        }
+      });
+    } finally {
+      await page.evaluate(() => key.dispose());
+    }
     console.log(engine.name(),browser.browser().version(),'ACVP, bidirectional workers, Rust, OpenSSL and Node Web Crypto OK');
   } finally { await browser.close(); }
 }

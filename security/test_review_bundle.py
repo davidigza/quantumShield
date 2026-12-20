@@ -2,11 +2,12 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from review_bundle import WASM, bundle
+from review_bundle import WASM, bundle, main
 
 
 class BundleTests(unittest.TestCase):
@@ -57,6 +58,24 @@ class BundleTests(unittest.TestCase):
         self.assertNotIn(str(self.candidate.parent), str(result))
         self.notices.reverse()
         self.assertEqual(payload, bundle(self.candidate))
+
+    def test_check_is_read_only(self):
+        target = self.candidate.parent / "target"
+        target.mkdir()
+        report = target / "attribution-review.json"
+        with patch.object(sys, "argv", ["review_bundle.py", str(self.candidate), "--check"]):
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                main()
+            self.assertFalse(report.exists())
+            payload = bundle(self.candidate)
+            report.write_bytes(payload)
+            main()
+            stale = payload.replace(b"Original", b"Altered")
+            self.assertNotEqual(stale, payload)
+            report.write_bytes(stale)
+            with self.assertRaisesRegex(ValueError, "stale"):
+                main()
+            self.assertEqual(report.read_bytes(), stale)
 
     def test_reject_drift_during_inventory(self):
         self.verify.side_effect = [None, ValueError("archive changed")]
