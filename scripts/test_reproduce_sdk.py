@@ -1,5 +1,7 @@
 """Regression cases for the local SDK archive comparison."""
-from io import BytesIO
+from contextlib import redirect_stdout
+import gzip
+from io import BytesIO, StringIO
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 from bindgen_evidence import observe, validate_helpers
 from sdk_policy import check_package
+from reproduce_sdk import RC2_TGZ, check_candidate_digest, mismatch_layer
 from reproduce_sdk import MEMBERS, check_digest, describe, fresh_registry, inputs, main, verify, verify_revision
 
 
@@ -180,6 +183,32 @@ class CandidateChecks(unittest.TestCase):
         (manifest.parent / "LICENSE").write_text("different")
         with self.assertRaisesRegex(ValueError, "license"):
             check_package(self.root)
+
+    def test_archive_layers(self):
+        files = self.report["first"]["files"]
+        raw = gzip.decompress(self.candidate.read_bytes())
+        digest = sha256(raw).hexdigest()
+        self.candidate.write_bytes(gzip.compress(raw, compresslevel=1, mtime=0))
+        self.assertIn("identical TAR", mismatch_layer(self.candidate, files, files, digest))
+        self.candidate.write_bytes(gzip.compress(raw + bytes(512)))
+        self.assertEqual(describe(self.candidate)["files"], files)
+        self.assertIn("different TAR", mismatch_layer(self.candidate, files, files, digest))
+        for name in MEMBERS:
+            self.pack(changed=name)
+            changed = describe(self.candidate)["files"]
+            self.assertEqual(mismatch_layer(self.candidate, changed, files, digest),
+                             "changed members: " + name)
+        with self.assertRaises(ValueError):
+            mismatch_layer(self.candidate, files, {}, digest)
+
+    @patch.dict("os.environ", GITHUB_ACTIONS="true")
+    def test_annotation_preserves_failure(self):
+        out = StringIO()
+        with redirect_stdout(out), self.assertRaisesRegex(ValueError, "Archive differs"):
+            check_candidate_digest(self.candidate, self.report["first"], RC2_TGZ)
+        self.assertTrue(out.getvalue().startswith("::error::RC2 archive mismatch, changed members:"))
+        self.assertNotIn(str(self.root), out.getvalue())
+        self.assertEqual(out.getvalue().count("\n"), 1)
 
     def test_reviewed_archive_digest(self):
         actual = self.report["first"]["tgz"]

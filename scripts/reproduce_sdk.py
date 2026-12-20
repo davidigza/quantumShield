@@ -1,5 +1,6 @@
 """Rebuild twice, then compare the local candidate to both build manifests."""
 import argparse
+import gzip
 from hashlib import sha256
 import json
 import os
@@ -157,6 +158,47 @@ def verify(report, candidate, root):
             raise ValueError(f"Stale local artifact: {name}")
 
 
+# Diagnostic reference for the reviewed RC2 archive. Only the full digest can pass.
+RC2_TGZ = "4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079"
+RC2_TAR = "fd972ef8d0bc7b8c0209f6b94d10e44a5576a6dde1f254301127caefbc71a28b"
+RC2_FILES = {
+    "package/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "package/dist/index.d.ts": "30817e98ac1004eacfc11f034761404c9680416a7c942b0463d411d08a94e130",
+    "package/dist/index.js": "95f5ad695689a08407b8ce225b3632b673f19de2457596c572b13e4787bc076c",
+    "package/dist/wasm/quantumshield_web.d.ts": "ba6662b68d3c45f05d8ffd3cbf46a5942825a234f989efe13ba37702666c775c",
+    "package/dist/wasm/quantumshield_web.js": "e24d944565544cd5ad8684e515169533cbeceafc13f95e81873815afae3ca1b5",
+    "package/dist/wasm/quantumshield_web_bg.wasm": "5215b1da8083306ab44b9d3c1b3cae67bebaa436b2f928976d5a81cb0645e2fb",
+    "package/dist/wasm/quantumshield_web_bg.wasm.d.ts": "9f810a26112551fc32f60319ada5989c35dace0e7b60518371d041161ddad2a5",
+    "package/package.json": "2942f1259f6bdc162442c246d82bc36ceecfe53c179c20fe75f391cf410c86eb"
+}
+
+
+def mismatch_layer(candidate, files, reference, tar_digest):
+    if set(reference) != MEMBERS or set(files) != MEMBERS:
+        raise ValueError("Incomplete member comparison")
+    changed = [name for name in sorted(MEMBERS) if files[name] != reference[name]]
+    if changed:
+        return "changed members: " + ", ".join(changed)
+    with gzip.open(candidate, "rb") as stream:
+        raw = stream.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        return "matching members, oversized TAR"
+    if sha256(raw).hexdigest() != tar_digest:
+        return "matching members, different TAR layout or metadata"
+    return "identical TAR, different gzip encoding"
+
+
+def check_candidate_digest(candidate, built, expected):
+    try:
+        check_digest(built["tgz"], expected)
+    except ValueError:
+        if expected == RC2_TGZ:
+            detail = mismatch_layer(candidate, built["files"], RC2_FILES, RC2_TAR)
+            prefix = "::error::" if os.environ.get("GITHUB_ACTIONS") == "true" else ""
+            print(f"{prefix}RC2 archive mismatch, {detail}", flush=True)
+        raise
+
+
 def check_digest(actual, expected):
     if not re.fullmatch(r"[a-f0-9]{64}", expected):
         raise ValueError("Expected a lowercase SHA-256 digest")
@@ -199,7 +241,7 @@ def main():
     if args.candidate:
         verify(report, args.candidate, ROOT)
         if args.expected_sha256 is not None:
-            check_digest(report["first"]["tgz"], args.expected_sha256)
+            check_candidate_digest(args.candidate, report["first"], args.expected_sha256)
             print("Matched reviewed archive SHA-256", args.expected_sha256)
         if args.revision is not None:
             verify_revision(ROOT, args.revision, report["inputs"])

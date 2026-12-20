@@ -40,7 +40,7 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | WEB-02 | P1 | DONE | qs_web | QA-08 | Build an iPhone-friendly standalone SDK diagnostic with explicit run and private JSON export, bounded exchanges and module worker check. |
 | QA-09 | P1 | DONE | qs_qa | QA-08 | Test the diagnostic at phone viewport size across browser engines, validate reports and failures without publishing. |
 | REL-08 | P1 | DONE | coordinator | REL-07 | Produce a locally tested private prerelease build with a repeatable candidate verification command and explicit outstanding gates. |
-| CI-04 | P1 | ACTIVE | coordinator | REL-08 | 408b07b matched RC1 inputs but the hosted web comparison failed. Require an immutable corrected revision and successful matching hosted checks before promotion. |
+| CI-04 | P1 | BLOCKED | coordinator | REL-08 | Hosted RC2 at 9ac1045 passed two clean builds but failed the archive digest step. Run the diagnostic revision after owner authorization. Require an immutable corrected revision and successful matching hosted checks before promotion. |
 | AUDIT-01 | P1 | BLOCKED | coordinator | - | Independent external assessment requires an authorized reviewer and scope. No agent can self-certify. |
 | DEVICE-01 | P2 | BLOCKED | qs_web | - | Repeat the physical Safari diagnostic on RC2. Record the model, date, iOS and Safari versions with a matching report. RC1 passed on iPhone 15 Pro with Safari version unknown. |
 | PLAN-01 | P1 | DONE | coordinator | REL-08 | Record the manual QS01 result separately from RC1 and validate the remaining release and messaging queue. |

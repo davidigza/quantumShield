@@ -22,7 +22,7 @@ The output at target/sdk-reproducibility.json contains tool versions and hashes.
 
 The web build wrapper uses [rustc path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html) for Cargo registry source paths and checks the resulting WASM for known local path markers. Use Python 3.11 or later. Each full comparison now populates a fresh Cargo home using only the crates.io sparse registry configuration, selected index entries and checksum-verified archives from Cargo.lock. It requires the complete cache from cargo fetch --locked. The second build must unpack js-sys in the alternate location and reproduce all eight files and the tarball. The verifier replaces the prior report only after the requested checks succeed. The quick check reuses the saved evidence. This check covers known host paths and cannot prove that arbitrary private strings are absent.
 
-The [RC1 web job](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed during a combined step. RC1 contains a local Cargo registry path. Retain the old archive privately for historical checks. RC2 requires new device reports and CI. The workflow now reports build, digest, revision, helper and packaging checks separately.
+The [RC1 web job](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed during a combined step. RC1 contains a local Cargo registry path. Retain the old archive privately for historical checks. RC2 requires new device reports and a passing CI run. The workflow now reports build, digest, revision, helper and packaging checks separately.
 
 ## Observe the binding generator
 
@@ -44,6 +44,8 @@ python3 -B scripts/reproduce_sdk.py --verify-only \
 Omit --verify-only for fresh builds. The check compares the exact path set and byte hashes of the selected licenses, manifests, lockfiles, Rust and TypeScript sources with regular Git blobs. It rejects changed line endings and ignores unrelated working tree changes, including review notes. Git replacement objects are disabled for this lookup. The comparison does not authenticate the commit, validate CI results, compare a remote binary, verify the host toolchain or sign an artifact.
 
 The web job checks the selected inputs against GITHUB_SHA and compares the rebuilt archive with the RC2 digest in the workflow. Review that pin against the [candidate evidence](../security/audit/TEST_EVIDENCE.md) independently of CI. A change to the expected bytes requires a new candidate and review of the pin. A workflow change can also change the check itself.
+
+If the reviewed RC2 digest differs, the verifier compares each of the eight members with its local reference hash. When those match, it compares the uncompressed TAR stream to separate TAR changes from gzip encoding changes. GitHub Actions receives an error annotation with fixed member names or the affected container layer. No payload, host path or environment value is included. Every mismatch still fails the job. See the [RC2 evidence](../security/audit/TEST_EVIDENCE.md) before interpreting hosted results.
 
 ## Mobile diagnostic ZIP
 

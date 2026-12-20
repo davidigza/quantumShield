@@ -2,7 +2,7 @@
 
 ## RC2 · 2026-12-20
 
-Local private build based on 408b07b59d440f287a45fe739c2e783fde12d087 with additional uncommitted changes. Follow the [candidate procedure](../../docs/reproducibility.md). No hosted run or physical device result covers this build yet.
+The local [candidate procedure](../../docs/reproducibility.md) matched the selected inputs at `9ac1045bb6e625babc1ff08c2dea26b90af1eea4`. The [hosted run](https://github.com/davidigza/quantumShield/actions/runs/50597510419) passed dependencies and four native jobs. The [Linux web job](https://github.com/davidigza/quantumShield/actions/runs/50597510419/job/156124803004) passed the two-build comparison and failed the reviewed archive digest step. The precise difference remains unknown. Later web checks did not run. The hashes below describe local artifacts. Physical device results and independent assessment remain pending.
 
 | Artifact | SHA-256 |
 | --- | --- |
