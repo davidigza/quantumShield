@@ -203,11 +203,10 @@ RC2_SECTIONS = {
 }
 
 
-def section_hashes(data):
+def encoded_sections(data):
     # Diagnostic framing only. Include the encoded section headers in each group.
     if not data.startswith(b"\0asm\x01\0\0\0"):
         raise ValueError("Invalid WASM header")
-    groups = {name: sha256() for name in ("code", "data", "custom", "other")}
     pos = 8
     while pos < len(data):
         start = pos
@@ -222,11 +221,33 @@ def section_hashes(data):
             size |= (byte & 127) << shift
             if byte < 128:
                 break
+        payload = pos
         pos += size
         if pos > len(data):
             raise ValueError("Truncated WASM section")
-        groups[label].update(data[start:pos])
+        yield label, start, payload, pos
+
+
+def section_hashes(data):
+    groups = {name: sha256() for name in ("code", "data", "custom", "other")}
+    for label, start, _, end in encoded_sections(data):
+        groups[label].update(data[start:end])
     return {name: h.hexdigest() for name, h in groups.items()}
+
+
+# Generated independently with the reviewed wasm-bindgen --remove-name-section.
+RC2_NO_NAMES = "eb224d07d5fee0a34b0b85f4be13bfc48121849945f26dfaf3ab1e60b2f5975e"
+
+
+def without_names_digest(data):
+    # Compare only a single canonical name section. Preserve every other byte,
+    # including ordering, producers, target features and unknown custom sections.
+    ranges = [(start, end) for label, start, payload, end in encoded_sections(data)
+              if label == "custom" and data[payload:end].startswith(b"\x04name")]
+    if len(ranges) != 1:
+        return None
+    (start, end), = ranges
+    return sha256(data[:start] + data[end:]).hexdigest()
 
 
 def wasm_detail(candidate, raw):
@@ -243,7 +264,11 @@ def wasm_detail(candidate, raw):
     except ValueError:
         return f"pre-bindgen {stage}, invalid WASM framing"
     changed = [name for name, digest in sections.items() if RC2_SECTIONS[name] != digest]
-    return f"pre-bindgen {stage}, WASM groups: " + (", ".join(changed) or "check section order")
+    detail = f"pre-bindgen {stage}, WASM groups: " + (", ".join(changed) or "check section order")
+    if changed == ["custom"]:
+        match = without_names_digest(data) == RC2_NO_NAMES
+        detail += ", exact match excluding name" if match else ", name-only match unconfirmed"
+    return detail
 
 
 def check_candidate_digest(candidate, built, expected, raw=None):

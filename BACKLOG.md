@@ -40,7 +40,7 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | WEB-02 | P1 | DONE | qs_web | QA-08 | Build an iPhone-friendly standalone SDK diagnostic with explicit run and private JSON export, bounded exchanges and module worker check. |
 | QA-09 | P1 | DONE | qs_qa | QA-08 | Test the diagnostic at phone viewport size across browser engines, validate reports and failures without publishing. |
 | REL-08 | P1 | DONE | coordinator | REL-07 | Produce a locally tested private prerelease build with a repeatable candidate verification command and explicit outstanding gates. |
-| CI-04 | P1 | BLOCKED | coordinator | REL-08 | Hosted RC2 at 43da487 isolated the mismatch to the WASM member. Obtain authorization to push the section diagnostic and compare hosted output with the local baseline. Require an immutable corrected revision and successful matching hosted checks before promotion. |
+| CI-04 | P1 | BLOCKED | coordinator | REL-08 | Hosted RC2 at 5d5c0f0 isolated the final difference to custom sections. Obtain authorization to push the name comparison and verify on Linux. Require an immutable corrected revision and successful matching hosted checks before promotion. |
 | AUDIT-01 | P1 | BLOCKED | coordinator | - | Independent external assessment requires an authorized reviewer and scope. No agent can self-certify. |
 | DEVICE-01 | P2 | BLOCKED | qs_web | - | Repeat the physical Safari diagnostic on RC2. Record the model, date, iOS and Safari versions with a matching report. RC1 passed on iPhone 15 Pro with Safari version unknown. |
 | PLAN-01 | P1 | DONE | coordinator | REL-08 | Record the manual QS01 result separately from RC1 and validate the remaining release and messaging queue. |
@@ -77,5 +77,6 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | AUDIT-05 | P1 | DONE | coordinator | REL-17,QA-17 | Generate a private, explicit file digest inventory for RC2 review. Validate candidate, build inputs, scopes, stale files, unsafe links and optional Git revision without bundling or disclosing files. |
 | WEB-06 | P1 | DONE | qs_web | QA-12 | Reject changed SDK archive identity when a diagnostic page reuses a loaded module. Test same-page retries, metadata failure and restored build in three engines. |
 | REL-18 | P1 | DONE | coordinator | AUDIT-05,REL-05 | Bind both SBOM digests to the candidate review inventory. Reject stale or missing component lists against freshly verified inputs and preserve the prior inventory on failure. |
+| CI-06 | P1 | ACTIVE | coordinator | REL-17 | Compare complete experimental archives built without debug names from two clean compiler outputs and an alternate registry. Keep the approved RC2 and its digest check unchanged. |
 
 When a new finding creates work, add one concrete row, its prerequisites and a falsifiable completion check. Never treat blocked rows as passing. Keep completed IDs stable so dependent rows remain meaningful.

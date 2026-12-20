@@ -24,7 +24,7 @@ SCOPE = {
         .github/workflows/checks.yml deny.toml scripts/candidate.py scripts/sdk_policy.py
         scripts/bindgen_evidence.py scripts/bindgen_release.py scripts/reproduce_sdk.py
         scripts/audit_inventory.py scripts/test_audit_inventory.py scripts/test_reproduce_sdk.py
-        scripts/test_build_wasm.py scripts/test_bindgen_release.py
+        scripts/test_build_wasm.py scripts/test_bindgen_release.py scripts/test_name_trial.py
         security/inventory.py security/check_npm.py security/verify_files.py security/verify_npm.py
         security/review_bundle.py security/sbom.py security/validate_sbom.py
         security/test_inventory.py security/test_check_npm.py security/test_verify_npm.py

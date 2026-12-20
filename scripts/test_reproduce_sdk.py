@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from bindgen_evidence import observe, validate_helpers
 from sdk_policy import check_package
-from reproduce_sdk import RC2_RAW, WASM_MEMBER, section_hashes, wasm_detail
+from reproduce_sdk import RC2_RAW, WASM_MEMBER, section_hashes, wasm_detail, without_names_digest
 from reproduce_sdk import RC2_TGZ, check_candidate_digest, mismatch_layer
 from reproduce_sdk import MEMBERS, check_digest, describe, fresh_registry, inputs, main, verify, verify_revision
 
@@ -111,6 +111,40 @@ class WasmDiagnostics(unittest.TestCase):
             self.assertEqual(groups[group], sha256(section).hexdigest())
             self.assertEqual(sum(v == sha256(b"").hexdigest() for v in groups.values()), 3)
 
+    def test_names_comparison_preserves_other_sections(self):
+        names = b"\x00\x05\x04name"
+        unknown = b"\x00\x06\x05names"
+        code = b"\x0a\x01\x00"
+        data = self.header + code + names + unknown
+        expected = sha256(self.header + code + unknown).hexdigest()
+        self.assertEqual(without_names_digest(data), expected)
+        self.assertNotEqual(without_names_digest(self.header + unknown + names + code), expected)
+        self.assertNotEqual(without_names_digest(data + unknown), expected)
+        self.assertIsNone(without_names_digest(data + names))
+        self.assertIsNone(without_names_digest(self.header + unknown))
+        with self.assertRaises(ValueError):
+            without_names_digest(data[:-1])
+
+    @patch.dict("os.environ", GITHUB_ACTIONS="true")
+    def test_name_only_change_still_fails_full_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "sdk.tgz"
+            with tarfile.open(candidate, "w:gz") as archive:
+                for name in MEMBERS:
+                    content = self.header + b"\x00\x05\x04name" if name == WASM_MEMBER else b"fixture"
+                    member = tarfile.TarInfo(name)
+                    member.size = len(content)
+                    archive.addfile(member, BytesIO(content))
+            built = describe(candidate)
+            files = built["files"] | {WASM_MEMBER: "0"*64}
+            output = StringIO()
+            with patch("reproduce_sdk.RC2_FILES", files), \
+                    patch("reproduce_sdk.RC2_NO_NAMES", sha256(self.header).hexdigest()), \
+                    patch("reproduce_sdk.RC2_SECTIONS", section_hashes(self.header)), \
+                    redirect_stdout(output), self.assertRaisesRegex(ValueError, "Archive differs"):
+                check_candidate_digest(candidate, built, RC2_TGZ)
+            self.assertIn("exact match excluding name", output.getvalue())
+
     def test_invalid_framing(self):
         for tail in (b"\x00", b"\x0a\x80", b"\x00\x02a", b"\x00" + bytes([128])*4 + b"\x10"):
             with self.assertRaises(ValueError):
@@ -133,7 +167,7 @@ class WasmDiagnostics(unittest.TestCase):
                                    ([RC2_RAW, relocated], "match / custom"),
                                    ([relocated | {"code": "other"}]*2, "code+custom / code+custom")):
                     self.assertEqual(wasm_detail(candidate, raw),
-                                     f"pre-bindgen {stage}, WASM groups: custom")
+                                     f"pre-bindgen {stage}, WASM groups: custom, name-only match unconfirmed")
 
 
 class CandidateChecks(unittest.TestCase):

@@ -51,6 +51,19 @@ For a changed WASM member, the verifier compares encoded sections in four groups
 
 For example, `pre-bindgen match / custom, WASM groups: code` would indicate a custom-section difference for the relocated compiler output and a code difference in the packaged binary. These are byte comparisons. Grouping omits relative order across groups, does not validate instructions and cannot establish the cause. The local relocation test changed intermediate custom sections while both final modules matched. Keep the intermediate files private.
 
+### Name section experiment
+
+Use a fresh isolated directory after the default SDK build and before building the demo, which shares the compiler output path. Use the reviewed wasm-bindgen 0.2.130 CLI on PATH. Keep this output separate from candidate files.
+
+```sh
+trial=$(mktemp -d)
+wasm-bindgen target/wasm32-unknown-unknown/release/quantumshield_web.wasm \
+  --out-dir "$trial" --typescript --target web --remove-name-section
+shasum -a 256 "$trial/quantumshield_web_bg.wasm"
+```
+
+The macOS trial SHA-256 was `eb224d07d5fee0a34b0b85f4be13bfc48121849945f26dfaf3ab1e60b2f5975e`. On a mismatch limited to custom sections, the diagnostic compares that digest with the packaged module excluding exactly one canonically named `name` section. All other bytes retain their original order, including producers and target features. Missing, duplicate or unrecognized names leave the comparison unconfirmed. This diagnostic never changes the archive or its required digest. Omitting debug names reduces stack trace detail. A changed SDK build would require a new candidate and new evidence.
+
 ## Mobile diagnostic ZIP
 
 Run the diagnostic staging command above in a trusted, idle workspace. Use only the ZIP path and SHA-256 printed by a successful run. Its name contains the full digest. The ZIP uses sorted entries, fixed dates and permissions and no compression. It contains nine files, including the project license. Older version-named archives may remain on disk.
