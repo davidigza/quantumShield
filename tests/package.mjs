@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -102,6 +103,7 @@ async function checkNodeWorkers() {
 await checkNodeWorkers();
 console.log('Node worker_threads bidirectional agreement, disposal and shutdown OK');
 
+copyFileSync(new URL('./consumer-worker.ts',import.meta.url),cwd+'/consumer-worker.ts');
 writeFileSync(cwd+'/consumer.ts',`
 import { initializeKem } from '@quantumshield/sdk';
 const kem = await initializeKem();
@@ -117,12 +119,45 @@ const {ciphertext, sharedSecret} = kem.encapsulate(manual.publicKey());
 manual.decapsulate(ciphertext).fill(0);
 sharedSecret.fill(0);
 manual.dispose();
+let held: import('@quantumshield/sdk').KemKeyPair | undefined;
+const worker = new Worker(new URL('./consumer-worker.ts', import.meta.url), {type:'module'});
+try {
+  await kem.withKeyPair(async key => {
+    held = key;
+    const reply = await new Promise<{ciphertext: Uint8Array, digest: ArrayBuffer, moduleURL: string, moduleHash: ArrayBuffer}>((resolve,reject) => {
+      worker.onerror = worker.onmessageerror = () => reject(Error('Worker unavailable'));
+      worker.onmessage = ({data}) => data.failed ? reject(Error('Worker failed')) : resolve(data);
+      const pk = key.publicKey();
+      worker.postMessage(pk, [pk.buffer]);
+      if (pk.byteLength) reject(Error('Public key transfer failed'));
+    });
+    document.body.dataset.workerURL = reply.moduleURL;
+    document.body.dataset.workerHash = Array.from(new Uint8Array(reply.moduleHash),
+      byte => byte.toString(16).padStart(2,'0')).join('');
+    await key.withDecapsulation(reply.ciphertext, async secret => {
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', secret as Uint8Array<ArrayBuffer>));
+      const expected = new Uint8Array(reply.digest);
+      if (expected.length !== 32 || !digest.every((v,i) => v === expected[i])) throw Error('Worker mismatch');
+    });
+  });
+} finally {
+  worker.terminate();
+}
+function checkDisposal(key?: import('@quantumshield/sdk').KemKeyPair) {
+  if (!key) throw Error('Missing scoped key');
+  try { key.publicKey(); } catch (error) {
+    if (error instanceof Error && error.message.includes('Key disposed')) return;
+    throw error;
+  }
+  throw Error('Retained worker peer key');
+}
+checkDisposal(held);
 document.body.textContent = 'KEM OK';
 `);
 copyFileSync(new URL('./type-contract.ts',import.meta.url),cwd+'/type-contract.ts');
 writeFileSync(cwd+'/tsconfig.json',JSON.stringify({
   compilerOptions:{strict:true,target:'ES2022',module:'NodeNext',noEmit:true},
-  files:['consumer.ts','type-contract.ts']
+  files:['consumer.ts','consumer-worker.ts','type-contract.ts']
 }));
 execFileSync(resolve('node_modules/.bin/tsc'), ['-p','.'],{cwd,stdio:'inherit'});
 console.log(pack.filename,pack.size,'bytes, clean install OK');
@@ -130,7 +165,7 @@ console.log(pack.filename,pack.size,'bytes, clean install OK');
 // Build from the installed tarball under a non-root deployment path. Vite
 // must preserve wasm-bindgen's relative asset lookup without a manual URL.
 writeFileSync(cwd+'/index.html','<!doctype html><body><script type="module" src="./consumer.ts"></script>');
-const config = {root:cwd, base:'/consumer/', configFile:false, logLevel:'warn'};
+const config = {root:cwd, base:'/consumer/', worker:{format:'es'}, configFile:false, logLevel:'warn'};
 await build(config);
 const assets = resolve(cwd,'dist/assets');
 const modules = readdirSync(assets).filter(name => name.endsWith('.wasm'));
@@ -160,15 +195,22 @@ if (process.argv.includes('--browser')) {
         page.setDefaultTimeout(10000);
         await page.route('**/*', route =>
           route.request().url().startsWith(url) ? route.continue() : route.abort());
+        const workers = [];
+        page.on('worker', worker => workers.push(worker.url()));
         const [response] = await Promise.all([
           page.waitForResponse(wasmURL),
           page.goto(url),
           page.getByText('KEM OK',{exact:true}).waitFor()
         ]);
+        assert.equal(await page.evaluate(() => document.body.dataset.workerURL), wasmURL);
+        assert.equal(await page.evaluate(() => document.body.dataset.workerHash),
+          createHash('sha256').update(installed).digest('hex'));
+        assert.equal(workers.length, 1);
+        assert(workers[0].startsWith(new URL('assets/',url).href));
         assert.equal(response.status(),200);
         assert.match(response.headers()['content-type'], /^application\/wasm\b/i);
         assert((await response.body()).equals(installed));
-        console.log(engine.name(),context.browser().version(),'Vite SDK agreement and WASM delivery OK');
+        console.log(engine.name(),context.browser().version(),'Vite page and module worker agreement and WASM delivery OK');
       } catch (error) {
         console.error(engine.name(),error);
         process.exitCode = 1;

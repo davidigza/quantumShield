@@ -1,12 +1,45 @@
-# Engineering status · 2026-12-19
+# Engineering status · 2026-12-20
 
-## Private SDK 0.1.0-rc.1 · local evaluation
+## Objective checkpoint
+
+OPS-04 aligned the [current objective](ROADMAP.md#current-objective-for-010-rc2) with all nine remaining queue IDs. Each appears once in the objective. All linked files exist.
+
+## Release investigation · 2026-12-20
+
+* REL-18. The [private inventory](security/audit/README.md#private-digest-inventory) now checks and records both component lists. The schema 2 draft SHA-256 is `5e9c599bd57e202ef431d23b81b7d315d80e3f53b32e0bc17949ba138ab79f24`. The 32-component WASM list matched the packaged module and the 66-component development list matched package-lock.json. Local checks passed with `python3 -B -m unittest discover -s scripts` (41), `python3 -B security/test_sbom.py` (4) and `python3 -B scripts/audit_inventory.py`. Tests covered missing lists, omitted components and preservation of the prior report after a failed check. Workflow YAML parsed locally. Hosted verification and independent review remain pending. The revision is unverified.
+* CI-04. The owner authorized committing RC2 and pushing it to main for hosted verification. Require green checks for the exact revision before closing this item.
+* CI-04. Selected RC1 inputs match 408b07b59d440f287a45fe739c2e783fde12d087. The [hosted web comparison](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed. Dependencies and four native jobs passed. GitHub restricted access to detailed logs. The archived RC1 WASM contains an absolute Cargo registry path under the build user's home. This is a confirmed portability and privacy defect. The exact hosted failure remains unconfirmed.
+* REL-15. The [upstream release checks](docs/reproducibility.md#reviewed-binding-generator) matched both archives, their checksum files and the macOS executable observed in two local builds. Reproduction with an empty wasm-pack cache and the verified CLI staged on PATH matched RC1. All four release checker tests passed. Linux execution remains unverified locally.
+
+* REL-16. Private SDK RC2 (33,392 bytes) passed two clean builds each in the normal and alternate Cargo home. The latter used an offline copy of the registry cache and index and freshly unpacked sources in a path containing a space. The module now uses a stable /cargo/registry/src prefix. The archive digest is pinned in CI. The two path regression tests passed. RC1 and its original build manifest were preserved locally.
+
+* QA-13. [RC2 evidence](security/audit/TEST_EVIDENCE.md#rc2--2026-12-20) records local native, WASM, package, browser, diagnostic and dependency gates. The 80-case interoperability suite and 15 browser scenarios passed. The original iPhone JSON failed the RC2 verification as expected. Keep target/rc1-408b07b private. New device results and hosted checks are required.
+
+* REL-17. Automated the alternate Cargo home comparison and atomic manifest publication. The full [reproduction command](docs/reproducibility.md) with the RC2 digest matched both builds including the relocated registry. All 13 reproduction tests passed, including altered archive rejection, selective cache copying and preservation of the prior manifest on comparison failure.
+
+* QA-14. npm run test:lifecycle and npm run test:browsers passed with RC2 on Node 24.22.0, Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. In fresh browser pages and Node the WASM linear allocation remained at 1,179,648 bytes across 2,048 sequential exchanges after 128 warmups and 1,245,184 across 128 batches of 12 after eight warmup batches. The mixed scopes checked key disposal and both 32-byte views on success, synchronous throw and asynchronous rejection. Only aggregate lengths left the measurement page. No JS heap or physical erasure claim.
+
+* QA-15. npm run test:package -- --browser --candidate-dir=dist matched the RC2 package and passed strict TypeScript, Node worker exchange and Vite under /consumer/ with ES module workers on Chromium, Firefox and WebKit. The page verified the installed WASM digest and URL observed inside the worker, agreement, the cleared worker secret and disposal of the page key.
+
+* STD-03. [libcrux 0.0.13 source review](research/libcrux-evidence.md) recorded archive and source identity, target selection, ownership, verification scope and attribution gaps. Retain ADR 1. No new dependency or local libcrux build.
+
+* QA-16. npm run test:kem and npm run test:browsers passed on Node 24.22.0 with OpenSSL 3.5.8. Native Rust, Node WASM and each of the three browser SDK clients exchanged in both directions with the experimental Node Web Crypto API using raw-public and a nonextractable private key. This is additional API coverage on the Node host. It does not add another independently implemented provider or require browser-native ML-KEM.
+
+* QA-17. npm run test:kem and npm run test:browsers exercised the original key disposer and secret views after property replacement. Synthetic thenable resolution, rejection, a throwing then getter and manual early disposal passed in Node, each page and two module workers per browser engine. The caller-owned replacement arrays remained unchanged.
+
+* PERF-03. [RC2 serial measurements](benchmarks/rc2.md) passed artifact comparison before, between and after the local series on macOS ARM64. Five process runs per runtime and 40 pages per engine passed agreement. The local report target/rc2-performance.json has SHA-256 `0b6e296c617d4ec73d4ef84f4b85640355cc49fe22f5fef0817010706b2f62fd`. Five benchmark tests passed. Browser batch averages are distinct from per-call timings. No device performance claims.
+
+* AUDIT-05. [Private inventory](security/audit/README.md#private-digest-inventory) covered 82 allowlisted source and reference files and eight package members. Two runs produced the same draft digest (74f94cfc1239f6853e0b5562bf5560b2b806520b677248ffbacd5613e46577f3). A check against 408b07b correctly failed and preserved the unverified draft. All 39 script tests passed. The updated workflow parsed locally. Hosted validation, independent review and any authorization for external transfer remain pending.
+
+* WEB-06. All three desktop engines reproduced a false success when the archive identity changed on retry without a new WASM digest. The page now checks all three identity fields before reusing a module. npm run test:diagnostic passed all 15 scenarios and five additional repeat attempts per engine. Downloads matched each result. The revised [mobile ZIP](security/audit/TEST_EVIDENCE.md) has digest 925cc1b7d2f137cabd17dc22887c58ab8361703c7789290549b41498f17b5220. The draft audit inventory was regenerated (084910ad609b3126014a22e2f602e77b54e4b2d81045f779b138f9de1499d23f). SDK bytes were unchanged.
+
+## Private SDK 0.1.0-rc.1 · historical local evaluation
 
 * REL-08. npm run candidate produced dist/quantumshield-sdk-0.1.0-rc.1.tgz (33,410 bytes). Two fresh builds matched all eight members and the archive. [Verification results and hashes](security/audit/TEST_EVIDENCE.md) refer to the uncommitted candidate. The earlier hosted run covers only its base revision. Repeat CI for the exact snapshot before release.
 * WEB-02 and QA-09. [iPhone diagnostic](docs/iphone.md) staged from the verified archive. Three report validator tests passed. A first WebKit test failed to read a blob via fetch. The final test exercises the actual download. All nine browser scenarios passed, including unavailable WASM and wrong digest.
 * DEVICE-01. The owner reported Safari on a physical iPhone 15 Pro running iOS 27.2.1. All nine checks passed. The [report verification](security/audit/TEST_EVIDENCE.md#physical-iphone) matched RC1. The Safari version remains unconfirmed.
 * AUDIT-02. [Internal review materials](security/audit/README.md) include a proposed scope, evidence, an unsent request and remediation procedure. No independent audit, distribution, signature or external handoff has occurred.
-* PLAN-01. The owner confirmed the [manual QS01 exchange and wrong-key rejection](security/audit/TEST_EVIDENCE.md#experimental-qs01-manual-exchange). The [remaining plan](ROADMAP.md#current-objective-after-010-rc1) separates KEM release checks from messaging. All six queue tests passed with python3 -B -m unittest discover -s scripts -p test_work_queue.py.
+* PLAN-01. The owner confirmed the [manual QS01 exchange and wrong-key rejection](security/audit/TEST_EVIDENCE.md#experimental-qs01-manual-exchange). The [remaining plan](ROADMAP.md#current-objective-for-010-rc2) separates KEM release checks from messaging. All six queue tests passed with python3 -B -m unittest discover -s scripts -p test_work_queue.py.
 * REL-09. [Component review](security/audit/RC1_COMPONENTS.md) completed. The archive matches both recorded builds. Five inventory tests, three component list tests, cached cargo-deny and OSV screens passed. Third-party notices and provenance remain release gates.
 * WEB-03. [Physical Android procedure](docs/android.md) prepared. Five diagnostic tests passed including malformed and failed downloads. DEVICE-02 needs a real Android report.
 * STD-02 and API-01. The [protocol comparison](docs/messaging-options.md) and [host contract draft](docs/messaging-api.md) leave service model, identity policy and provider selection open. Rust signature sketches compiled with temporary types for native and WASM. TypeScript declarations passed strict checking. Neither check implements messaging.

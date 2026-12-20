@@ -3,7 +3,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "wasm": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../packages/sdk/dist/wasm --locked && node -e \"require('node:fs').writeFileSync('packages/sdk/dist/wasm/.npmignore', '')\"",
+    "wasm": "python3 -B scripts/build_wasm.py crates/web ../../packages/sdk/dist/wasm && node -e \"require('node:fs').writeFileSync('packages/sdk/dist/wasm/.npmignore', '')\"",
     "build": "npm run wasm && tsc && npm run build:demo",
     "dev": "vite apps/web --host 127.0.0.1",
     "test": "node web-test.mjs",
@@ -11,9 +11,9 @@
     "test:diagnostic": "node tests/diagnostic.mjs",
     "test:kem": "node tests/interop.mjs",
     "test:browsers": "node tests/interop.mjs --browsers",
-    "build:demo": "wasm-pack build crates/web --target web --release --no-opt --out-dir ../../apps/web/generated --locked --features qs01-demo && vite build apps/web",
+    "build:demo": "python3 -B scripts/build_wasm.py crates/web ../../apps/web/generated --features qs01-demo && vite build apps/web",
     "test:package": "node tests/package.mjs",
-    "build:vectors": "wasm-pack build tests/acvp --target web --release --no-opt --out-dir ../../target/acvp-web --locked",
+    "build:vectors": "python3 -B scripts/build_wasm.py tests/acvp ../../target/acvp-web",
     "test:lifecycle": "node tests/lifecycle.mjs"
   },
   "devDependencies": {

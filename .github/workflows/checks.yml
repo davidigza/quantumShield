@@ -15,6 +15,7 @@ jobs:
       - run: RUSTUP_TOOLCHAIN=1.100.1 "$RUNNER_TEMP/deny/bin/cargo-deny" --locked check
       - run: python3 -B scripts/test_work_queue.py
       - run: python3 -B benchmarks/test_repeat.py
+      - run: python3 -B benchmarks/test_candidate.py
       - run: python3 -B test-vectors/test_extract.py
       - run: python3 -B test-vectors/extract.py --check
       - run: python3 -B security/test_check_npm.py
@@ -63,6 +64,7 @@ jobs:
       - run: cargo clippy --locked --workspace --target wasm32-unknown-unknown --all-features -- -D warnings
       - run: cargo install wasm-pack --version 0.15.1 --locked --root "$RUNNER_TEMP/wasm-pack"
       - run: echo "$RUNNER_TEMP/wasm-pack/bin" >> "$GITHUB_PATH"
+      - run: python3 -B scripts/test_build_wasm.py
       - run: python3 -B scripts/test_bindgen_release.py
       - name: Verify the Linux binding generator before staging
         run: |
@@ -79,23 +81,34 @@ jobs:
       - run: npm run build
       - run: python3 -B scripts/test_reproduce_sdk.py
       - run: python3 -B scripts/test_diagnostic.py
-      - name: Compare SDK candidate with two fresh builds
+      - run: python3 -B scripts/test_audit_inventory.py
+      - name: Package the private SDK
         run: |
           mkdir -p target/candidate
           archive="$(cd packages/sdk && npm pack --offline --silent --ignore-scripts --pack-destination ../../target/candidate)"
-          python3 -B scripts/reproduce_sdk.py --candidate "target/candidate/$archive" \
-            --revision "$GITHUB_SHA" \
-            --expected-sha256 43cd69ddf05ec2ebccdd0a1a1cc2c96af822961809d54027f9553549085658f3
+          test "$archive" = quantumshield-sdk-0.1.0-rc.2.tgz
+          echo "SDK_ARCHIVE=target/candidate/$archive" >> "$GITHUB_ENV"
+      - name: Match local archive with two clean builds
+        run: python3 -B scripts/reproduce_sdk.py --candidate "$SDK_ARCHIVE"
+      - name: Compare archive digest with reviewed RC2
+        run: |
+          python3 -B scripts/reproduce_sdk.py --verify-only --candidate "$SDK_ARCHIVE" \
+            --expected-sha256 4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079
+      - name: Verify selected inputs against checkout
+        run: python3 -B scripts/reproduce_sdk.py --verify-only --candidate "$SDK_ARCHIVE" --revision "$GITHUB_SHA"
+      - name: Verify observed Linux helper
+        run: |
           python3 -B scripts/bindgen_release.py x86_64-unknown-linux-musl "$RUNNER_TEMP/bindgen.tar.gz" \
             --report target/sdk-reproducibility.json
-          python3 -B scripts/diagnostic.py "target/candidate/$archive"
-          python3 -B security/review_bundle.py "target/candidate/$archive"
+      - run: python3 -B scripts/diagnostic.py "$SDK_ARCHIVE"
+      - run: python3 -B security/review_bundle.py "$SDK_ARCHIVE"
       - run: python3 -B security/test_review_bundle.py
       - run: npm run test:diagnostic
       - run: python3 -B security/test_inventory.py
       - run: python3 -B security/inventory.py
       - run: python3 -B security/test_sbom.py
       - run: python3 -B security/sbom.py
+      - run: python3 -B scripts/audit_inventory.py --ci-archive --revision "$GITHUB_SHA"
       - run: npm run build:vectors
       - run: npm run test:package -- --browser --candidate-dir=target/candidate
       - run: npm run test:lifecycle

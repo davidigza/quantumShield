@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 
 from bindgen_evidence import installed_helpers, observe, validate_helpers
 from sdk_policy import check_package
@@ -23,10 +24,12 @@ MEMBERS = {
 }
 
 
-def run(cwd, *args, trace_helper=False):
+def run(cwd, *args, trace_helper=False, cargo_home=None):
     env = dict(os.environ, CARGO_NET_OFFLINE="true", CARGO_TARGET_DIR=str(cwd / "target"),
                npm_config_cache=str(ROOT / "target/npm-cache"), npm_config_offline="true",
                npm_config_audit="false", npm_config_fund="false")
+    if cargo_home is not None:
+        env["CARGO_HOME"] = str(cargo_home)
     if trace_helper:
         helpers = installed_helpers()
         env.update(RUST_LOG="wasm_pack::child=info", RUST_LOG_STYLE="never")
@@ -37,7 +40,7 @@ def run(cwd, *args, trace_helper=False):
     return subprocess.check_output(args, cwd=cwd, env=env, text=True).strip()
 
 
-MANIFESTS = ("LICENSE", "packages/sdk/LICENSE", "Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
+MANIFESTS = ("scripts/build_wasm.py", "LICENSE", "packages/sdk/LICENSE", "Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
              "package-lock.json", "packages/sdk/package.json", "crates/core/Cargo.toml",
              "crates/web/Cargo.toml", "tests/acvp/Cargo.toml")
 SOURCES = {"crates/core/src": ".rs", "crates/web/src": ".rs",
@@ -51,7 +54,7 @@ def inputs(root):
     return {name: sha256((root / name).read_bytes()).hexdigest() for name in sorted(paths)}
 
 
-def verify_revision(root, revision, expected):
+def verify_revision(root, revision, expected, *, extra=()):
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
         raise ValueError("Provide a full lowercase commit ID")
 
@@ -60,14 +63,15 @@ def verify_revision(root, revision, expected):
 
     if git("cat-file", "-t", revision).strip() != b"commit":
         raise ValueError("Expected a commit")
-    tree = git("ls-tree", "-rz", revision, "--", *MANIFESTS, *SOURCES)
+    tree = git("ls-tree", "-rz", revision, "--", *MANIFESTS, *SOURCES, *extra)
     actual = {}
     for record in tree.split(b"\0"):
         if not record:
             continue
         meta, name = record.decode().split("\t", 1)
-        if name not in MANIFESTS and not any(name.startswith(folder + "/") and name.endswith(ext)
-                                             for folder, ext in SOURCES.items()):
+        source = any(name.startswith(folder + "/") and name.endswith(ext)
+                     for folder, ext in SOURCES.items())
+        if name not in MANIFESTS and name not in extra and not source:
             continue
         mode, kind, oid = meta.split()
         if kind != "blob" or mode not in ("100644", "100755"):
@@ -90,7 +94,41 @@ def describe(package):
     return {"tgz": sha256(package.read_bytes()).hexdigest(), "files": files}
 
 
-def build(path, expected):
+def fresh_registry(home, destination, lockfile):
+    # Copy only public index entries and locked archives, never credentials or source trees.
+    registry = home / "registry"
+    indexes = list((registry / "index").glob("index.crates.io-*"))
+    if len(indexes) != 1 or indexes[0].is_symlink():
+        raise ValueError("Expected one crates.io sparse registry")
+    index, = indexes
+    destination.mkdir()
+    new_registry = destination / "registry"
+    new_index = new_registry / "index" / index.name
+    new_index.mkdir(parents=True)
+    shutil.copyfile(index / "config.json", new_index / "config.json")
+    cache = new_registry / "cache" / index.name
+    cache.mkdir(parents=True)
+    for package in tomllib.loads(lockfile.read_text())["package"]:
+        if "source" not in package:
+            continue
+        name, version = package["name"], package["version"]
+        if (package["source"] != "registry+https://github.com/rust-lang/crates.io-index"
+                or not re.fullmatch("[a-z0-9_-]+", name)
+                or not re.fullmatch("[0-9][a-zA-Z0-9.+-]*", version)):
+            raise ValueError("Review unsupported Cargo registry entry")
+        prefix = (str(len(name)) if len(name) <= 2 else "3/" + name[0] if len(name) == 3
+                  else name[:2] + "/" + name[2:4])
+        entry = Path(".cache") / prefix / name
+        (new_index / entry).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(index / entry, new_index / entry)
+        filename = f"{name}-{version}.crate"
+        data = (registry / "cache" / index.name / filename).read_bytes()
+        if sha256(data).hexdigest() != package["checksum"]:
+            raise ValueError(f"Cargo archive mismatch for {name}")
+        (cache / filename).write_bytes(data)
+
+
+def build(path, expected, cargo_home=None):
     path.mkdir()
     for name in expected:
         (path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -98,7 +136,7 @@ def build(path, expected):
     if inputs(path) != expected:
         raise ValueError("Source changed during copy")
     check_package(path)
-    helper = run(path, "npm", "run", "wasm", trace_helper=True)
+    helper = run(path, "npm", "run", "wasm", trace_helper=True, cargo_home=cargo_home)
     run(path, TSC, "-p", "tsconfig.json")
     pack, = json.loads(run(path, "npm", "pack", "./packages/sdk", "--offline",
                            "--ignore-scripts", "--json"))
@@ -145,15 +183,19 @@ def main():
             tools = [run(root, tool, "--version") for tool in ("rustc", "cargo", "wasm-pack", TSC, "node", "npm")]
             sources = inputs(ROOT)
             first, helper_a = build(root / "a", sources)
-            second, helper_b = build(root / "b", sources)
+            alternate = root / "relocated cargo"
+            fresh_registry(Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo"),
+                           alternate, ROOT / "Cargo.lock")
+            second, helper_b = build(root / "b", sources, alternate)
+            if not list((alternate / "registry/src").glob("*/js-sys-*/Cargo.toml")):
+                raise ValueError("Second build did not unpack the alternate registry")
             report = {"tools": tools, "inputs": sources, "first": first, "second": second,
-                      "wasmBindgen": [helper_a, helper_b]}
+                      "wasmBindgen": [helper_a, helper_b], "relocatedRegistry": True}
             validate_helpers(report, ROOT)
             if sources != inputs(ROOT):
                 raise SystemExit("Source changed during verification")
-            OUTPUT.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
             if first != second:
-                raise SystemExit(f"Builds differ. See {OUTPUT}")
+                raise SystemExit("Builds differ. Previous build evidence preserved.")
     if args.candidate:
         verify(report, args.candidate, ROOT)
         if args.expected_sha256 is not None:
@@ -163,6 +205,11 @@ def main():
             verify_revision(ROOT, args.revision, report["inputs"])
             print("Selected build inputs match Git revision", args.revision)
         print("Verified local candidate", args.candidate)
+    if not args.verify_only:
+        with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as tmp:
+            staged = Path(tmp) / "manifest.json"
+            staged.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+            staged.replace(OUTPUT)
     print(report["tools"])
     print("Both builds used wasm-bindgen", report["wasmBindgen"][0])
     print(len(report["first"]["files"]), "identical members, identical archive", report["first"]["tgz"])

@@ -91,15 +91,15 @@ async function cleanup(kem) {
   }
 }
 
-let loadedDigest;
+// A module import and its initialized WASM can outlive an individual test run.
+let loadedBuild;
 async function verifiedBytes(expected) {
   const response = await fetch('./sdk/wasm/quantumshield_web_bg.wasm', { cache: 'no-store' });
   if (!response.ok) throw new Error();
   const bytes = new Uint8Array(await response.arrayBuffer());
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const actual = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
-  if (actual !== expected || (loadedDigest && loadedDigest !== actual)) throw new Error();
-  loadedDigest = actual;
+  if (actual !== expected) throw new Error();
   return bytes;
 }
 
@@ -153,8 +153,12 @@ run.addEventListener('click', async () => {
     return passed;
   }
 
-  await check('build', async () => {
-    build = await bounded(metadata());
+  const consistent = await check('build', async () => {
+    const current = await bounded(metadata());
+    if (loadedBuild && (current.version !== loadedBuild.version ||
+        current.archiveSha256 !== loadedBuild.archiveSha256 ||
+        current.wasmSha256 !== loadedBuild.wasmSha256)) return false;
+    build = current;
     return true;
   });
   const secure = await check('secureContext', () => window.isSecureContext);
@@ -163,8 +167,9 @@ run.addEventListener('click', async () => {
     return !!crypto.subtle;
   });
   const wasm = await check('wasm', () => typeof WebAssembly.instantiate === 'function');
-  const ready = await check('sdk', secure && cryptoReady && wasm && (async () => {
+  const ready = await check('sdk', consistent && secure && cryptoReady && wasm && (async () => {
     bytes = await bounded(verifiedBytes(build.wasmSha256));
+    loadedBuild ??= build;
     const sdk = await bounded(import('./sdk/index.js'));
     kem = await bounded(sdk.initializeKem(bytes));
     return !!kem;
@@ -181,6 +186,10 @@ run.addEventListener('click', async () => {
   download.hidden = false;
   run.textContent = 'Repetir prueba';
   run.disabled = false;
-  setStatus(passed ? 'pass' : 'fail', passed ? 'Todas las pruebas correctas' : 'Hay pruebas sin superar');
+  if (!consistent) {
+    setStatus('fail', 'No se pudo confirmar la versión. Recarga la página y comprueba la dirección.');
+  } else {
+    setStatus(passed ? 'pass' : 'fail', passed ? 'Todas las pruebas correctas' : 'Hay pruebas sin superar');
+  }
 });
 run.disabled = false;

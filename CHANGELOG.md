@@ -1,5 +1,11 @@
 # Changelog
 
+## Private SDK 0.1.0-rc.2
+
+* Rebuild with an alternate Cargo home and keep previous evidence on failed comparisons.
+* Remap Cargo registry source paths before web compilation and reject known local paths in the output. Keep RC1 private because it contains a build host path.
+* Check the binding generator against reviewed release files and report CI comparison stages separately. The KEM wire format is unchanged.
+
 ## Private SDK 0.1.0-rc.1
 
 * Add a local candidate workflow with archive comparison, package tests and interoperability checks.
@@ -7,6 +13,20 @@
 * Prepare the independent review brief. No change to the raw ML-KEM-768 wire format.
 
 ## Unreleased engineering checks
+
+* Reject changed build metadata on mobile retries and replace the previous download even after a failed check.
+
+* Generate an internal assessment inventory with source and archive member digests and an optional immutable revision check.
+
+* Bind serial native, Node and offline browser measurements to the reviewed SDK archive and preserve separate historical results.
+
+* Check scoped ownership after property replacement, early disposal and thenable failures.
+
+* Add a Node Web Crypto raw-public peer alongside the OpenSSL test peer for native and WASM interoperability.
+
+* Exercise the installed SDK inside a Vite module worker and check the WASM response against the installed package.
+
+* Check scoped callback cleanup and WASM linear memory after warmup on fresh pages in all three browser engines.
 
 * Record the observed wasm-bindgen version and digest for each SDK reproduction.
 

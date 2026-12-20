@@ -1,4 +1,5 @@
 """Generate separate CycloneDX 1.6 component lists from freshly verified inputs."""
+import argparse
 from base64 import b64decode
 import json
 from pathlib import Path
@@ -50,9 +51,21 @@ def documents(data):
     }
 
 
-if __name__ == "__main__":
-    for name, bom in documents(report()).items():
-        path = Path("target", name + ".cdx.json")
-        path.parent.mkdir(exist_ok=True)
-        path.write_bytes((json.dumps(bom, sort_keys=True, indent=2) + "\n").encode())
+def emit(data, directory, check=False):
+    for name, bom in documents(data).items():
+        path = directory / (name + ".cdx.json")
+        payload = (json.dumps(bom, sort_keys=True, indent=2) + "\n").encode()
+        if check:
+            if not path.is_file() or path.read_bytes() != payload:
+                raise ValueError(f"Missing or stale component list: {name}")
+        else:
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(payload)
         print(path, len(bom["components"]), "components", sha256(path))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Compare existing bytes without writing files")
+    args = parser.parse_args()
+    emit(report(), Path("target"), args.check)

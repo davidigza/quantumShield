@@ -32,6 +32,7 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | PERF-02 | P3 | DONE | coordinator | REL-06 | Verify agreement before sampling, summarize five fresh native and Node runs with variability, tool versions and artifact hashes. |
 | CI-03 | P1 | DONE | coordinator | CI-02 | Enforce the local WASM lint and rustdoc warning checks in the workflow, including default and demo feature sets. Verify commands locally. |
 | OPS-03 | P2 | DONE | coordinator | - | Remove obsolete training files and their build outputs from the product worktree. Verify workspace membership and package reproducibility. |
+| OPS-04 | P1 | DONE | coordinator | OPS-02 | Align the roadmap objective with all outstanding queue IDs and verify coverage. |
 | CI-01 | P1 | DONE | coordinator | - | Verify the existing Portable checks run for 7b5b689, including every native matrix job, dependency review and web job. |
 | REL-07 | P1 | DONE | coordinator | REL-03,CI-01 | Compare the local candidate's selected build inputs against the exact Git tree tested by hosted CI. Reject added, missing or different source bytes and document the scope for review. |
 | LEGAL-01 | P1 | DONE | coordinator | - | Apply owner-selected Apache-2.0 to first-party code, verify packaged terms and document the confirmed private reporting channel. |
@@ -39,13 +40,13 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | WEB-02 | P1 | DONE | qs_web | QA-08 | Build an iPhone-friendly standalone SDK diagnostic with explicit run and private JSON export, bounded exchanges and module worker check. |
 | QA-09 | P1 | DONE | qs_qa | QA-08 | Test the diagnostic at phone viewport size across browser engines, validate reports and failures without publishing. |
 | REL-08 | P1 | DONE | coordinator | REL-07 | Produce a locally tested private prerelease build with a repeatable candidate verification command and explicit outstanding gates. |
-| CI-04 | P1 | BLOCKED | coordinator | REL-08 | New candidate inputs differ from 7b5b689. Await owner-provided immutable revision and matching hosted checks before promotion. |
+| CI-04 | P1 | ACTIVE | coordinator | REL-08 | 408b07b matched RC1 inputs but the hosted web comparison failed. Require an immutable corrected revision and successful matching hosted checks before promotion. |
 | AUDIT-01 | P1 | BLOCKED | coordinator | - | Independent external assessment requires an authorized reviewer and scope. No agent can self-certify. |
-| DEVICE-01 | P2 | BLOCKED | qs_web | - | Confirm the Safari version for the recorded iPhone 15 Pro run on iOS 27.2.1. The RC1 report matched and all nine checks passed. |
+| DEVICE-01 | P2 | BLOCKED | qs_web | - | Repeat the physical Safari diagnostic on RC2. Record the model, date, iOS and Safari versions with a matching report. RC1 passed on iPhone 15 Pro with Safari version unknown. |
 | PLAN-01 | P1 | DONE | coordinator | REL-08 | Record the manual QS01 result separately from RC1 and validate the remaining release and messaging queue. |
 | REL-09 | P1 | DONE | qs_security | REL-08 | Map shipped components to required notices, check advisory coverage and document unresolved provider, license and provenance gaps against the RC1 archive. |
 | AUDIT-03 | P1 | READY | coordinator | AUDIT-01 | Map each finding to a fix or documented resolution, rerun affected tests and obtain independent retest evidence for the revised build. |
-| REL-10 | P1 | READY | coordinator | CI-04,CI-05,REL-09,REL-12,AUDIT-03 | Match CI inputs, reviewed revision, SBOM and rebuilt digests. Record a release decision with any unresolved gates blocking promotion. |
+| REL-10 | P1 | READY | coordinator | CI-04,CI-05,REL-09,REL-12,AUDIT-03,QA-13 | Match CI inputs, reviewed revision, SBOM and rebuilt digests. Record a release decision with any unresolved gates blocking promotion. |
 | WEB-03 | P2 | DONE | qs_web | WEB-02,QA-09 | Document Android Chrome device steps and test report validation for both successful and failed downloads without collecting device identifiers. |
 | DEVICE-02 | P2 | BLOCKED | qs_qa | WEB-03 | Obtain a physical Android run with model, OS, Chrome version, date and matching successful candidate report. |
 | STD-02 | P2 | DONE | qs_standards | STD-01 | Compare maintained messaging protocols against recipient authentication, key lifecycle, interoperability and browser requirements. Record primary sources and a recommendation or gaps. |
@@ -63,6 +64,18 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | QA-12 | P2 | DONE | qs_qa | WEB-05 | Exercise mobile diagnostic delivery under a versioned subpath and a missing module worker. Verify exported failure reports in three browser engines. |
 | SEC-05 | P1 | DONE | qs_security | REL-09 | Check installed npm package identity and executable declarations against verified package manifests. Reject ambiguous paths and cross-package executable targets. |
 | REL-14 | P1 | DONE | coordinator | REL-13 | Identify the wasm-bindgen helper actually used in local reproduction, compare its version with Cargo.lock and capture its digest. Test missing and mismatched helper evidence without changing the RC1 archive. |
-| REL-15 | P1 | ACTIVE | coordinator | REL-14 | Compare observed macOS ARM64 and expected Linux x64 wasm-bindgen helpers against upstream release archives and published digests. Document trust limits and verify mismatch rejection. |
+| REL-15 | P1 | DONE | coordinator | REL-14 | Compare observed macOS ARM64 and expected Linux x64 wasm-bindgen helpers against upstream release archives and published digests. Document trust limits and verify mismatch rejection. |
+| REL-16 | P0 | DONE | coordinator | REL-15 | Remove host paths from WASM outputs and preserve RC1. Verify private RC2 across different Cargo registry roots, reject local paths and keep the exact hosted digest check. |
+| QA-13 | P1 | DONE | qs_qa | REL-16 | Revalidate RC2 against native, WASM, independent peer, browsers, private mobile bundle and dependency gates. Keep prior physical results separate. |
+| REL-17 | P1 | DONE | coordinator | REL-16 | Automate the alternate Cargo home regression in offline reproduction using a fresh registry source tree. Match the entire archive and preserve existing evidence on failure. |
+| QA-14 | P2 | DONE | qs_qa | QA-13 | Extend Node lifecycle coverage to browser WASM linear memory after warmup and callback failures in Chromium, Firefox and WebKit. Verify release of scoped views without exporting secrets or claiming physical erasure. |
+| STD-03 | P2 | DONE | qs_standards | STD-01 | Evaluate version-specific libcrux ML-KEM provider evidence against ADR 1, including portable builds, entropy, zeroization, verification scope, licensing and adoption gaps. |
+| QA-15 | P2 | DONE | qs_qa | QA-14 | Exercise the installed SDK from an actual browser module worker bundled under a subpath and check agreement, disposal and exact WASM delivery in all three engines. |
+| QA-16 | P2 | DONE | qs_qa | QA-15 | Check bidirectional raw public key interoperability with Node Web Crypto ML-KEM-768 for native Rust, Node WASM and browsers. Keep the existing OpenSSL tests and document shared provider limits. |
+| QA-17 | P2 | DONE | qs_qa | QA-14 | Verify ADR 2 ownership on callback field replacement, manual early disposal and PromiseLike rejection in Node, browser and worker tests. |
+| PERF-03 | P3 | DONE | qs_perf | QA-17,REL-17 | Replace stale performance evidence for the 81,014-byte module with a separate RC2 series, matching SDK and WASM digests before and after serial native, Node and three-engine measurements. Retain the old baseline as historical. |
+| AUDIT-05 | P1 | DONE | coordinator | REL-17,QA-17 | Generate a private, explicit file digest inventory for RC2 review. Validate candidate, build inputs, scopes, stale files, unsafe links and optional Git revision without bundling or disclosing files. |
+| WEB-06 | P1 | DONE | qs_web | QA-12 | Reject changed SDK archive identity when a diagnostic page reuses a loaded module. Test same-page retries, metadata failure and restored build in three engines. |
+| REL-18 | P1 | DONE | coordinator | AUDIT-05,REL-05 | Bind both SBOM digests to the candidate review inventory. Reject stale or missing component lists against freshly verified inputs and preserve the prior inventory on failure. |
 
 When a new finding creates work, add one concrete row, its prerequisites and a falsifiable completion check. Never treat blocked rows as passing. Keep completed IDs stable so dependent rows remain meaningful.

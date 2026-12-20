@@ -4,7 +4,7 @@ Run from the root with the locked Rust dependencies, initialized npm toolchain a
 
 ```sh
 npm run candidate
-archive=dist/quantumshield-sdk-0.1.0-rc.1.tgz
+archive=dist/quantumshield-sdk-0.1.0-rc.2.tgz
 python3 -B scripts/diagnostic.py "$archive"
 npm run test:package -- --browser --candidate-dir=dist
 npm run test:browsers
@@ -14,9 +14,15 @@ npm test
 
 Use the [iPhone](iphone.md) or [Android](android.md) procedure for a physical device. These local runs do not publish or sign anything.
 
-The script copies selected sources and manifests into two new temporary directories. It hashes inputs, uses separate Cargo targets and TypeScript outputs, packs twice and compares the SHA-256 digests of the two tgz archives and their eight members including LICENSE. It then verifies the candidate against that evidence and the local distribution files. Both builds share the local host, tool binaries, dependency caches and installed TypeScript. The test makes no cross-host or provenance guarantee. Cargo and npm are set to offline mode. wasm-pack manages its own helper cache.
+The script copies selected sources and manifests into two new temporary directories. It hashes inputs, uses separate Cargo targets and TypeScript outputs, packs twice and compares the SHA-256 digests of the two tgz archives and their eight members including LICENSE. It then verifies the candidate against that evidence and the local distribution files. Both builds share the local host, tool binaries, original locked archives and installed TypeScript. The second build gets a separate temporary Cargo home. The test makes no cross-host or provenance guarantee. Cargo and npm are set to offline mode. wasm-pack manages its own helper cache.
 
 The output at target/sdk-reproducibility.json contains tool versions and hashes. To recheck against existing evidence, add --verify-only. Run a full comparison again when build inputs, tools, environment or build scripts change. Only selected source/manifests and final files are compared by the quick check. A local manifest can be modified alongside an archive and is not an authenticated attestation.
+
+## Stable source locations
+
+The web build wrapper uses [rustc path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html) for Cargo registry source paths and checks the resulting WASM for known local path markers. Use Python 3.11 or later. Each full comparison now populates a fresh Cargo home using only the crates.io sparse registry configuration, selected index entries and checksum-verified archives from Cargo.lock. It requires the complete cache from cargo fetch --locked. The second build must unpack js-sys in the alternate location and reproduce all eight files and the tarball. The verifier replaces the prior report only after the requested checks succeed. The quick check reuses the saved evidence. This check covers known host paths and cannot prove that arbitrary private strings are absent.
+
+The [RC1 web job](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed during a combined step. RC1 contains a local Cargo registry path. Retain the old archive privately for historical checks. RC2 requires new device reports and CI. The workflow now reports build, digest, revision, helper and packaging checks separately.
 
 ## Observe the binding generator
 
@@ -26,21 +32,27 @@ A trusted local host and build scripts are assumed. The trace is observational e
 
 ## Match selected inputs to a reviewed commit
 
-Use a full commit ID obtained from the review or hosted run. The object must already be present locally. After the two-build comparison, set REVIEWED_COMMIT to the full ID of the reviewed revision. The [previous CI run](https://github.com/davidigza/quantumShield/actions/runs/50490037999) predates the license files and cannot validate the new archive.
+Use a full commit ID obtained from the review or hosted run. The object must already be present locally. After the two-build comparison, set REVIEWED_COMMIT to the full ID of the reviewed revision. The latest recorded RC1 run covers a different revision. Repeat the checks for RC2.
 
 ```sh
 python3 -B scripts/reproduce_sdk.py --verify-only \
-  --candidate dist/quantumshield-sdk-0.1.0-rc.1.tgz \
-  --expected-sha256 43cd69ddf05ec2ebccdd0a1a1cc2c96af822961809d54027f9553549085658f3 \
+  --candidate dist/quantumshield-sdk-0.1.0-rc.2.tgz \
+  --expected-sha256 4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079 \
   --revision "${REVIEWED_COMMIT:?Set the full reviewed commit ID}"
 ```
 
 Omit --verify-only for fresh builds. The check compares the exact path set and byte hashes of the selected licenses, manifests, lockfiles, Rust and TypeScript sources with regular Git blobs. It rejects changed line endings and ignores unrelated working tree changes, including review notes. Git replacement objects are disabled for this lookup. The comparison does not authenticate the commit, validate CI results, compare a remote binary, verify the host toolchain or sign an artifact.
 
-The web job checks the selected inputs against GITHUB_SHA and compares the rebuilt archive with the RC1 digest in the workflow. Review that pin against the [candidate evidence](../security/audit/TEST_EVIDENCE.md) independently of CI. A change to the expected bytes requires a new candidate and review of the pin. A workflow change can also change the check itself.
+The web job checks the selected inputs against GITHUB_SHA and compares the rebuilt archive with the RC2 digest in the workflow. Review that pin against the [candidate evidence](../security/audit/TEST_EVIDENCE.md) independently of CI. A change to the expected bytes requires a new candidate and review of the pin. A workflow change can also change the check itself.
 
 ## Mobile diagnostic ZIP
 
 Run the diagnostic staging command above in a trusted, idle workspace. Use only the ZIP path and SHA-256 printed by a successful run. Its name contains the full digest. The ZIP uses sorted entries, fixed dates and permissions and no compression. It contains nine files, including the project license. Older version-named archives may remain on disk.
 
 The staging command checks target/diagnostic before writing. It reuses identical files and rejects conflicting contents, unexpected entries and links. If the diagnostic or SDK changes, stop any local server, review the existing directory and move it intact to a private location outside the served tree before staging again. Preserve any conflicting ZIP for review. Avoid concurrent writers. The checks assume trusted local filesystem access. They do not authenticate the deployment server.
+
+## Reviewed binding generator
+
+The [0.2.130 release](https://github.com/wasm-bindgen/wasm-bindgen/releases/tag/0.2.130) and [release metadata](https://api.github.com/repos/wasm-bindgen/wasm-bindgen/releases/tags/0.2.130) supplied the macOS ARM64 and Linux x64 musl archives and checksum files. Both archive digests matched their SHA-256 files and the GitHub asset metadata. The [reviewed pins](../scripts/bindgen_release.py) include the complete archive and exact executable member. GitHub hosts both the bytes and these checksums. Independent publisher authentication and source-to-binary reproducibility remain open.
+
+Run `python3 -B scripts/bindgen_release.py aarch64-apple-darwin target/research/wasm-bindgen-0.2.130-aarch64-apple-darwin.tar.gz --report target/sdk-reproducibility.json` for macOS ARM64. The hosted web job stages the Linux CLI in a new runner directory after verification, then checks the two recorded observations against its own platform pin. Review both pins and upstream provenance before a version change.

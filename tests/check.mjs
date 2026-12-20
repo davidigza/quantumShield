@@ -68,6 +68,49 @@ export async function lifecycle(kem) {
     }
     throw Error('Missing rejection');
   }
+  // ADR 2 requires cleanup of the original resources, even after field replacement.
+  for (const settle of ['resolve', 'reject', 'throwing getter']) {
+    const sentinel = Error('Synthetic thenable rejection');
+    const replacement = new Uint8Array(32).fill(7);
+    let held, outbound, inbound;
+    try {
+      const result = await kem.withKeyPair(key => {
+        held = key;
+        key.dispose = () => { throw Error('Replacement disposer called'); };
+        return kem.withEncapsulation(key.publicKey(), packet => {
+          outbound = packet.sharedSecret;
+          packet.sharedSecret = replacement;
+          return key.withDecapsulation(packet.ciphertext, secret => {
+            inbound = secret;
+            if (settle === 'throwing getter') return { get then() { throw sentinel; } };
+            return {
+              then(resolve, reject) {
+                try {
+                  require(key.publicKey().length === 1184);
+                  require(outbound.some(Boolean) && outbound.every((b,i) => secret[i] === b));
+                  if (settle === 'reject') reject(sentinel);
+                  else resolve(42);
+                } catch (error) { reject(error); }
+              }
+            };
+          });
+        });
+      });
+      require(settle === 'resolve' && result === 42);
+    } catch (error) {
+      require(settle !== 'resolve' && error === sentinel);
+    }
+    for (const bytes of [inbound, outbound]) {
+      require(bytes.byteLength === 32 && bytes.every(b => b === 0));
+    }
+    require(replacement.every(b => b === 7));
+    fails(() => held.publicKey(), /disposed/);
+  }
+  await kem.withKeyPair(async key => {
+    key.dispose();
+    await Promise.resolve();
+    fails(() => key.publicKey(), /disposed/);
+  });
   for (const mode of ['success','throw','reject']) {
     const sentinel = Error('callback failure');
     let held, sent, received;

@@ -8,3 +8,15 @@
 4. Track each result through [remediation and independent verification](REMEDIATION_PLAN.md). Reassess coverage whenever the implementation, dependency versions, compiler or shipped bytes change.
 
 The candidate exercises the raw key establishment API. The mobile diagnostic is a separate test client. Include its handling of SDK inputs, failures, worker communication and report fields in integration review. The mobile report is self-reported evidence and contains no device attestation.
+
+## Private digest inventory
+
+After [building and verifying RC2](../../docs/reproducibility.md), generate the component lists with `python3 -B security/sbom.py`, then run `python3 -B scripts/audit_inventory.py`. The schema 2 report in `target/audit-inventory.json` records fixed repository-relative paths and hashes, the archive digest, its eight member hashes and both CycloneDX file digests. The inventory runs `python3 -B security/sbom.py --check` to compare both lists byte for byte with fresh output from the local WASM, locked dependency graph and npm lockfile. Missing or stale lists stop the check without updating the report. The npm list covers development tools. A local draft reports UNVERIFIED with a null revision. For a reviewed commit use the full ID below.
+
+```sh
+python3 -B scripts/audit_inventory.py --revision "${REVIEWED_COMMIT:?Set the reviewed commit ID}"
+```
+
+The check requires every listed source file to match the revision, including the review scope, worker tests and build scripts. A failure leaves any previous report in place. Require a successful exit and the intended revision. The CI variant uses its own staging directory. Neither command transfers files or produces a signature.
+
+Review the [explicit file list](../../scripts/audit_inventory.py) for each engagement. This list describes inputs for inspection. It excludes device reports, raw logs, internal status, third-party caches and working directories. It is not a self-contained checkout. Review sensitive content inside allowed files separately. The inventory assumes a trusted, idle workspace. A matching digest grants no permission to share.

@@ -10,10 +10,65 @@ from unittest.mock import patch
 
 from bindgen_evidence import observe, validate_helpers
 from sdk_policy import check_package
-from reproduce_sdk import MEMBERS, check_digest, describe, inputs, verify, verify_revision
+from reproduce_sdk import MEMBERS, check_digest, describe, fresh_registry, inputs, main, verify, verify_revision
+
+
+class RegistryChecks(unittest.TestCase):
+    def test_selective_fresh_registry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = Path("registry/index/index.crates.io-example")
+            entry = index / ".cache/3/k/kem"
+            archive = Path("registry/cache/index.crates.io-example/kem-1.0.0.crate")
+            (root / entry).parent.mkdir(parents=True)
+            (root / archive).parent.mkdir(parents=True)
+            (root / "credentials.toml").write_text("excluded")
+            (root / index / "config.json").write_text("{}")
+            (root / entry).write_bytes(b"index")
+            (root / archive).write_bytes(b"archive")
+            (root / archive.parent / "other.crate").touch()
+            lock = root / "Cargo.lock"
+            lock.write_text('[[package]]\nname="kem"\nversion="1.0.0"\n'
+                            'source="registry+https://github.com/rust-lang/crates.io-index"\n'
+                            'checksum="' + sha256(b"archive").hexdigest() + '"')
+            dest = root / "fresh"
+            fresh_registry(root, dest, lock)
+            self.assertEqual({p.relative_to(dest) for p in dest.rglob("*") if p.is_file()},
+                             {index / "config.json", archive, entry})
+            (root / archive).write_bytes(b"altered")
+            with self.assertRaisesRegex(ValueError, "archive mismatch"):
+                fresh_registry(root, root / "bad", lock)
+
+    def test_failed_comparison_preserves_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = Path(tmp) / "manifest.json"
+            saved.write_bytes(b"previous")
+            def fake_build(path, expected, cargo_home=None):
+                if cargo_home:
+                    manifest = cargo_home / "registry/src/index/js-sys-example/Cargo.toml"
+                    manifest.parent.mkdir(parents=True)
+                    manifest.touch()
+                return {"tgz": path.name}, {}
+            with patch("reproduce_sdk.OUTPUT", saved), patch("sys.argv", ["reproduce_sdk"]), \
+                    patch("reproduce_sdk.run"), patch("reproduce_sdk.build", fake_build), \
+                    patch("reproduce_sdk.fresh_registry"), patch("reproduce_sdk.validate_helpers"):
+                with self.assertRaisesRegex(SystemExit, "Builds differ"):
+                    main()
+            self.assertEqual(saved.read_bytes(), b"previous")
 
 
 class RevisionChecks(unittest.TestCase):
+    @patch("reproduce_sdk.subprocess.check_output")
+    def test_explicit_review_paths(self, git):
+        tree = f"100644 blob {'a'*40}\ttests/worker.mjs\0".encode()
+        digest = sha256(b"worker").hexdigest()
+        git.side_effect = [b"commit", tree, b"worker"]
+        verify_revision(Path("."), "1"*40, {"tests/worker.mjs": digest}, extra=["tests/worker.mjs"])
+        self.assertIn("tests/worker.mjs", git.call_args_list[1].args[0])
+        git.side_effect = [b"commit", tree, b"changed"]
+        with self.assertRaisesRegex(ValueError, "inputs differ"):
+            verify_revision(Path("."), "1"*40, {"tests/worker.mjs": digest}, extra=["tests/worker.mjs"])
+
     @patch("reproduce_sdk.subprocess.check_output")
     def test_exact_revision_and_drift(self, git):
         path = "crates/core/src/kem.rs"
@@ -47,7 +102,7 @@ class CandidateChecks(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        for name in ("LICENSE", "Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
+        for name in ("scripts/build_wasm.py", "LICENSE", "Cargo.toml", "Cargo.lock", "tsconfig.json", "package.json",
                      "package-lock.json", "crates/core/Cargo.toml", "crates/web/Cargo.toml",
                      "tests/acvp/Cargo.toml", "packages/sdk/src/index.ts"):
             path = self.root / name

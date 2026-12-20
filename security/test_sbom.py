@@ -2,10 +2,11 @@
 from base64 import b64encode
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
 from inventory import graph, report, sha256
-from sbom import WASM, document, documents
+from sbom import WASM, document, documents, emit
 
 
 class Components(unittest.TestCase):
@@ -13,6 +14,26 @@ class Components(unittest.TestCase):
     def setUpClass(cls):
         cls.data = report()
         cls.docs = documents(cls.data)
+
+    def test_check_requires_exact_lists_without_repair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                emit(self.data, directory, check=True)
+            self.assertFalse(list(directory.iterdir()))
+            emit(self.data, directory)
+            emit(self.data, directory, check=True)
+            for name in self.docs:
+                path = directory / (name + ".cdx.json")
+                original = path.read_bytes()
+                changed = json.loads(original)
+                changed["components"].pop()
+                stale = (json.dumps(changed, sort_keys=True, indent=2) + "\n").encode()
+                path.write_bytes(stale)
+                with self.assertRaisesRegex(ValueError, name):
+                    emit(self.data, directory, check=True)
+                self.assertEqual(path.read_bytes(), stale)
+                path.write_bytes(original)
 
     def test_build(self):
         bom = self.docs["wasm-build"]

@@ -1,4 +1,27 @@
-# RC1 evidence and release decision
+# SDK candidate evidence and release decision
+
+## RC2 · 2026-12-20
+
+Local private build based on 408b07b59d440f287a45fe739c2e783fde12d087 with additional uncommitted changes. Follow the [candidate procedure](../../docs/reproducibility.md). No hosted run or physical device result covers this build yet.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| dist/quantumshield-sdk-0.1.0-rc.2.tgz | 4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079 |
+| quantumshield_web_bg.wasm | 5215b1da8083306ab44b9d3c1b3cae67bebaa436b2f928976d5a81cb0645e2fb |
+| Mobile diagnostic ZIP | 925cc1b7d2f137cabd17dc22887c58ab8361703c7789290549b41498f17b5220 |
+| target/attribution-review.json | 55692f1fd98b90fc71fb3e01913acdc7914967bfbefaf5eee62095d6c6a05e04 |
+| target/wasm-build.cdx.json | 8f0cc823085fb1bf39a05105ecf4ef8381ad29b38f2dafb3ffee3c554da6acdb |
+| target/npm-dev.cdx.json | a6d2261051a41f3a556d35e2dc87323cc95803bd154676f15a6398c970b7b81f |
+
+* Four builds across two local Cargo registry paths matched the complete 33,392-byte package and all eight members. See the [tool verification](../../docs/reproducibility.md#reviewed-binding-generator) for shared trust assumptions.
+* On macOS ARM64, isolated core and workspace tests, all features, formatting, native and WASM Clippy with and without optional features and the isolated WASM core build passed. The pinned sample extraction check, 80 WASM cases and bidirectional Rust and Node OpenSSL 3.5.8 exchanges passed. Native and WASM clients also passed direct raw-public key exchange with the [Node Web Crypto API](https://nodejs.org/api/webcrypto.html). Node 24.22.0 marked these methods experimental. Both host API tests use the Node crypto stack.
+* Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 passed the installed package consumer, interoperability and workers. A Vite ES module worker loaded the installed WASM under /consumer/ and reported the matching asset hash and URL. The page and worker confirmed key agreement using synthetic inputs. All 15 desktop diagnostic scenarios passed. The nested deployment case also checked five same-page retries per engine with distinct downloads, including identity changes, absent metadata and recovery. Node and isolated browser pages ran [the same lifecycle workload](../../tests/scoped-memory.mjs). WASM linear allocation remained at 1,179,648 bytes after sequential warmup and 1,245,184 after concurrent warmup. This does not measure JavaScript heap usage or establish physical erasure. The separate Chrome demo regression passed.
+* All 32 script and 24 security tests passed. The cached advisory screens and local installed-file check passed with the [existing coverage limits](../README.md). The 30 external crate inputs and 63 notice texts remain unchanged. Review their distribution obligations separately.
+* The RC1 phone report was rejected for RC2. Obtain new [Safari](../../docs/iphone.md) and [Chrome](../../docs/android.md) device evidence. Do not send the RC1 archive or old diagnostic ZIP as current materials.
+
+## RC1 · historical evidence only
+
+The selected inputs subsequently matched 408b07b. The [web comparison failed](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574). The archived WASM embeds a local path. Keep historical artifacts private and use their matching sources and evidence for any historical recheck.
 
 Local private build on 2026-12-19, based on Git revision 7b5b689e0550dfde9b9b0503218038855b1ff35a with uncommitted changes. The base revision does not identify this candidate. See the [earlier hosted checks](../../STATUS.md#hosted-verification--2026-12-19) for historical context only.
 
@@ -40,4 +63,4 @@ See the [RC1 component and attribution review](RC1_COMPONENTS.md) for missing di
 
 ## Decision
 
-Internal evaluation only. Obtain fresh hosted checks for an immutable candidate, independent review, appropriate attribution and advisory review, and verified delivery provenance before release. The physical run covers only the reported configuration. Record the Safari version before closing DEVICE-01. Production use remains blocked pending external assessment and remediation. A change to this candidate requires fresh evidence.
+Internal evaluation only. Obtain fresh hosted checks for an immutable candidate, independent review, appropriate attribution and advisory review, and verified delivery provenance before release. The physical run covers only the reported configuration. Repeat the test on RC2 and record the Safari version before closing DEVICE-01. Production use remains blocked pending external assessment and remediation. A change to this candidate requires fresh evidence.

@@ -9,11 +9,13 @@ const settings = { pages: 40, warmupCalls: 1024, batches: 100, callsPerBatch: 12
 const asset = path => readFileSync(new URL('../packages/sdk/dist/' + path, import.meta.url));
 const wasm = asset('wasm/quantumshield_web_bg.wasm');
 const jsUrl = bytes => 'data:text/javascript;base64,' + bytes.toString('base64');
-const entry = asset('index.js').toString('utf8');
+const sdkBytes = asset('index.js');
+const entry = sdkBytes.toString('utf8');
 const specifier = './wasm/quantumshield_web.js';
 if (entry.split(specifier).length !== 2) throw Error('Review SDK module imports');
+const glue = asset(specifier);
 const assets = {
-  moduleUrl: jsUrl(Buffer.from(entry.replace(specifier, jsUrl(asset(specifier))))),
+  moduleUrl: jsUrl(Buffer.from(entry.replace(specifier, jsUrl(glue)))),
   wasmPath: 'data:application/wasm;base64,' + wasm.toString('base64')
 };
 
@@ -115,6 +117,8 @@ console.log(JSON.stringify({
     cpu: cpus()[0]?.model, memoryBytes: totalmem(), node: process.version },
   playwright: playwright.version, sdk: sdk.version,
   wasmBytes: wasm.length,
+  sdkSha256: createHash('sha256').update(sdkBytes).digest('hex'),
+  glueSha256: createHash('sha256').update(glue).digest('hex'),
   wasmSha256: createHash('sha256').update(wasm).digest('hex'),
   settings,
   methodology: [

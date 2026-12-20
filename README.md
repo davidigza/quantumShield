@@ -8,7 +8,7 @@ Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component est
 
 ## Private candidate
 
-The SDK 0.1.0-rc.1 is for internal evaluation. [Build and compare the candidate](docs/reproducibility.md), [check Safari on iPhone](docs/iphone.md) and review the [independent assessment brief](security/audit/README.md). No external assessment has been completed.
+The SDK 0.1.0-rc.2 is for internal evaluation. [Build and compare the candidate](docs/reproducibility.md), [check Safari on iPhone](docs/iphone.md) and review the [independent assessment brief](security/audit/README.md). No external assessment has been completed.
 
 ## Local verification
 
@@ -39,7 +39,7 @@ npm run test:lifecycle
 npm test
 ```
 
-The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See [measurements](benchmarks/README.md) for benchmarking.
+The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See the [RC2 measurement procedure](benchmarks/rc2.md) and [historical baselines](benchmarks/README.md).
 
 ## Native integration
 
@@ -92,7 +92,7 @@ const url = new URL(import.meta.resolve('@quantumshield/sdk/module.wasm'));
 const kem = await initializeKem(new Uint8Array(await readFile(url)));
 ```
 
-Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. Raw KEM calls are synchronous and can throw. The scoped helpers return promises. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See [worker smoke test](tests/worker.mjs). No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
+Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. Raw KEM calls are synchronous and can throw. The scoped helpers return promises. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See the [worker smoke test](tests/worker.mjs) and the [installed Vite consumer](tests/package.mjs). The latter uses worker.format set to es and a non-root base URL. No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
 
 ## Previous prototype
 

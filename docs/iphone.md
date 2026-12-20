@@ -8,10 +8,14 @@ This diagnostic is separate from the SDK and the QS01 demo. It uses synthetic ex
 4. Transfer the downloaded JSON privately to the Mac. Record the test date, iPhone model, iOS version and Safari version separately. Omit serial numbers, account identifiers and personal data. Validate the JSON against the same candidate as shown below.
 
 ```sh
-archive=dist/quantumshield-sdk-0.1.0-rc.1.tgz
+archive=dist/quantumshield-sdk-0.1.0-rc.2.tgz
 python3 -B scripts/diagnostic.py "$archive"
 # After transferring the report
 python3 -B scripts/diagnostic.py "$archive" --report "$HOME/Downloads/quantumshield.json"
 ```
 
 The page checks the WASM hash against build.json before initialization. Trust in that file and the JavaScript still depends on the delivery origin. A matching JSON report cannot prove which device ran it. The automated test uses intercepted local assets at a phone-sized viewport and cannot establish actual iOS support. No measured latency or heap-size claim is made.
+
+## Retrying a diagnostic
+
+Keep each deployment on its own URL. Once the SDK starts loading, repeat runs in that tab must match the original version, archive digest and WASM digest. Missing or changed metadata fails the build check and skips SDK operations. The failed download carries blank identity fields. Confirm the deployment URL and reload the page before testing another candidate. A report alone cannot verify delivery of the JavaScript assets.

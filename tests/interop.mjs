@@ -51,8 +51,18 @@ async function exchangeWithNative(peer) {
     assert.equal(reply.length,1088);
     assert.equal(received.length,32);
     assert.equal(sent.length,32);
-    child.stdin.end(Buffer.concat([Buffer.from(reply),Buffer.from(received),Buffer.from(sent)]));
-    assert.equal((await result)[0],0);
+    const message = Buffer.alloc(1088 + 64);
+    try {
+      message.set(reply);
+      message.set(received,1088);
+      message.set(sent,1120);
+      child.stdin.end(message);
+      assert.equal((await result)[0],0);
+    } finally {
+      message.fill(0);
+      received.fill(0);
+      sent.fill(0);
+    }
   } finally { child.kill(); }
 }
 
@@ -72,17 +82,56 @@ function openSslPeer() {
   };
 }
 
+// Node Web Crypto exercises the raw wire format through a second API on the
+// same host. It does not imply browser support for native ML-KEM.
+async function webCryptoPeer() {
+  const {subtle} = globalThis.crypto;
+  const algorithm = 'ML-KEM-768';
+  const pair = await subtle.generateKey(algorithm, false, ['encapsulateBits', 'decapsulateBits']);
+  assert.equal(pair.privateKey.extractable, false);
+  const raw = new Uint8Array(await subtle.exportKey('raw-public', pair.publicKey));
+  assert.equal(raw.length, 1184);
+  return {
+    publicKey: () => raw,
+    async open(ciphertext) {
+      const secret = await subtle.decapsulateBits(algorithm, pair.privateKey, Uint8Array.from(ciphertext));
+      return new Uint8Array(secret);
+    },
+    async seal(publicKey) {
+      const key = await subtle.importKey('raw-public', Uint8Array.from(publicKey), algorithm,
+        false, ['encapsulateBits']);
+      const {ciphertext, sharedKey} = await subtle.encapsulateBits(algorithm, key);
+      return [new Uint8Array(ciphertext), new Uint8Array(sharedKey)];
+    }
+  };
+}
+
+async function oneWay(sender, receiver) {
+  const [ciphertext, secret] = await sender.seal(await receiver.publicKey());
+  let opened;
+  try {
+    assert.equal(ciphertext.length, 1088);
+    assert.equal(secret.length, 32);
+    opened = await receiver.open(ciphertext);
+    assert.equal(opened.length, 32);
+    assert(timingSafeEqual(opened, secret));
+  } finally {
+    secret.fill(0);
+    opened?.fill(0);
+  }
+}
+
 async function exchange(peer) {
   await exchangeWithNative(peer);
-  const openssl = openSslPeer();
-  const [ciphertext, sharedKey] = openssl.seal(await peer.publicKey());
-  assert(timingSafeEqual(Buffer.from(await peer.open(ciphertext)),sharedKey));
-  const [reply, secret] = await peer.seal(openssl.publicKey());
-  assert(timingSafeEqual(openssl.open(reply),Buffer.from(secret)));
+  for (const reference of [openSslPeer(), await webCryptoPeer()]) {
+    await oneWay(reference, peer);
+    await oneWay(peer, reference);
+  }
 }
 
 await exchangeWithNative(openSslPeer());
-console.log('Native Rust and Node OpenSSL bidirectional ML-KEM-768 OK');
+await exchangeWithNative(await webCryptoPeer());
+console.log('Native Rust with Node OpenSSL and Web Crypto bidirectional ML-KEM-768 OK');
 
 await assert.rejects(initializeKem(new Uint8Array([0,1,2])), WebAssembly.CompileError);
 const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);
@@ -119,6 +168,19 @@ async function browserTest(engine,url) {
   }
   const browser = await engine.launchPersistentContext('',options);
   try {
+    // A separate page avoids inherited high-water marks from interop or vector tests.
+    const isolated = await browser.newPage();
+    await isolated.goto(url);
+    const sizes = await isolated.evaluate(async () => {
+      const {initializeKem} = await import('/index.js');
+      const {default: init} = await import('/wasm/quantumshield_web.js');
+      const {scopedMemory} = await import('/scoped-memory.mjs');
+      const kem = await initializeKem();
+      const {memory} = await init();
+      return scopedMemory(kem, memory, () => new Promise(resolve => setTimeout(resolve, 0)));
+    });
+    console.log(engine.name(), 'scoped WASM linear bytes', sizes);
+    await isolated.close();
     const page = await browser.newPage();
     await page.goto(url);
     await page.evaluate(async vectors => {
@@ -173,20 +235,26 @@ async function browserTest(engine,url) {
     },vectors);
     await exchange({
       publicKey: () => page.evaluate(() => [...key.publicKey()]),
-      open: ct => page.evaluate(c => [...key.decapsulate(Uint8Array.from(c))],[...ct]),
-      seal: pk => page.evaluate(p => {
-        const r = kem.encapsulate(Uint8Array.from(p));
-        return [[...r.ciphertext],[...r.sharedSecret]];
-      },[...pk])
+      async open(ct) {
+        const bytes = await page.evaluate(c =>
+          key.withDecapsulation(Uint8Array.from(c), secret => [...secret]), [...ct]);
+        try { return Uint8Array.from(bytes); } finally { bytes.fill(0); }
+      },
+      async seal(pk) {
+        const [ciphertext, bytes] = await page.evaluate(p =>
+          kem.withEncapsulation(Uint8Array.from(p), result =>
+            [[...result.ciphertext], [...result.sharedSecret]]), [...pk]);
+        try { return [ciphertext, Uint8Array.from(bytes)]; } finally { bytes.fill(0); }
+      }
     });
     await page.evaluate(() => key.dispose());
-    console.log(engine.name(),browser.browser().version(),'ACVP, bidirectional workers, Rust & OpenSSL OK');
+    console.log(engine.name(),browser.browser().version(),'ACVP, bidirectional workers, Rust, OpenSSL and Node Web Crypto OK');
   } finally { await browser.close(); }
 }
 
 if (process.argv.includes('--browsers')) {
   const files = new Map([['/', '<!doctype html><title>KEM tests</title>']]);
-  for (const file of ['check.mjs','worker.mjs']) files.set('/'+file,readFileSync('tests/'+file));
+  for (const file of ['check.mjs','worker.mjs','scoped-memory.mjs']) files.set('/'+file,readFileSync('tests/'+file));
   for (const file of ['index.js','wasm/quantumshield_web.js','wasm/quantumshield_web_bg.wasm'])
     files.set('/'+file,readFileSync('packages/sdk/dist/'+file));
   for (const file of ['quantumshield_acvp.js','quantumshield_acvp_bg.wasm'])

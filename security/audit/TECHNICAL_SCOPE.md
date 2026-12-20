@@ -1,6 +1,6 @@
 # Proposed technical scope for independent review
 
-Internal draft for AUDIT-02, 2026-12-19. Review the default raw ML-KEM-768 implementation in the native Rust core and the WebAssembly build consumed by `@quantumshield/sdk` 0.1.0-rc.1. Identify the reviewed source snapshot, lockfiles, build flags and package digest in the report. Paths below are repository-relative. Generated files refer to outputs of that build.
+Internal draft for AUDIT-02, 2026-12-20. Include scripts/build_wasm.py, the generator pins and path remapping in the build review. Review the default raw ML-KEM-768 implementation in the native Rust core and the WebAssembly build consumed by `@quantumshield/sdk` 0.1.0-rc.2. Identify the reviewed source snapshot, lockfiles, build flags and package digest in the report. Paths below are repository-relative. Generated files refer to outputs of that build.
 
 Read [architecture](../../ARCHITECTURE.md), [threat model](../../THREAT_MODEL.md) and [security policy](../../SECURITY.md) first. Use synthetic data only. This proposal records no assessment outcome.
 

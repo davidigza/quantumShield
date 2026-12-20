@@ -31,6 +31,7 @@ async function exercise(context, scenario) {
   const expectFailure = !sdkReady || scenario === 'missing worker';
   const requests = [];
   let unexpected = 0;
+  let retry = null;
   await context.route('**/*', route => {
     const request = route.request();
     const url = request.url();
@@ -41,6 +42,9 @@ async function exercise(context, scenario) {
       return route.abort();
     }
     requests.push(url);
+    if (path === '/build.json' && retry) {
+      return retry === 'missing' ? route.fulfill({ status:404 }) : route.fulfill({ json:retry });
+    }
     if (scenario === 'wrong digest' && path === '/build.json') {
       return route.fulfill({ json: {version, archiveSha256, wasmSha256: '0'.repeat(64)} });
     }
@@ -90,6 +94,34 @@ async function exercise(context, scenario) {
   assert(isDeepStrictEqual(exported, expected), 'Unexpected exported JSON');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
     'Horizontal overflow at phone width');
+  if (scenario === 'nested build') {
+    const original = { version, archiveSha256, wasmSha256 };
+    let previous = await link.getAttribute('href');
+    for (retry of [{...original, archiveSha256: 'a'.repeat(64)}, {...original, version: '1.2.3'},
+                   {...original, wasmSha256: 'b'.repeat(64)}, 'missing', null]) {
+      requests.length = 0;
+      await page.locator('#run').click();
+      await status.waitFor({ timeout: 20000 });
+      const current = await page.locator('#report').evaluate(node => JSON.parse(node.textContent));
+      assert.equal(current.passed, retry === null, 'Unexpected same-page retry outcome');
+      assert.equal(current.checks[0].passed, retry === null);
+      assert.equal(requests.includes(base + wasm), retry === null);
+      assert.equal(requests.includes(base + '/worker.js'), retry === null);
+      if (retry !== null) {
+        assert(current.checks.slice(4).every(check => !check.passed));
+        assert.equal(current.version + current.archiveSha256 + current.wasmSha256, '');
+      } else assert(isDeepStrictEqual(current, expected));
+      const [retryDownload] = await Promise.all([
+        page.waitForEvent('download', {timeout: 10000}), link.click()
+      ]);
+      const retryExport = JSON.parse(readFileSync(await retryDownload.path(), 'utf8'));
+      assert(isDeepStrictEqual(retryExport, current), 'Stale report after retry');
+      const next = await link.getAttribute('href');
+      assert.match(next, /^blob:/);
+      assert.notEqual(next, previous);
+      previous = next;
+    }
+  }
   assert.equal(unexpected, 0, 'Request outside the diagnostic asset list');
 }
 
