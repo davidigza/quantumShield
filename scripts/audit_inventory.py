@@ -9,8 +9,8 @@ import tempfile
 
 from reproduce_sdk import MEMBERS, OUTPUT, ROOT, verify, verify_revision
 
-ARCHIVE = "dist/quantumshield-sdk-0.1.0-rc.2.tgz"
-PIN = "4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079"
+ARCHIVE = "dist/quantumshield-sdk-0.1.0-rc.3.tgz"
+PIN = "ea0946273ae1d22350a235e435706fb5b287b29e791c10977c18bcb69548b934"
 # No directory globs or file discovery. Review additions explicitly.
 SCOPE = {
     "build": """

@@ -13,6 +13,7 @@ import tempfile
 import tomllib
 
 from bindgen_evidence import installed_helpers, observe, validate_helpers
+from build_wasm import encoded_sections, without_names
 from sdk_policy import check_package
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -203,31 +204,6 @@ RC2_SECTIONS = {
 }
 
 
-def encoded_sections(data):
-    # Diagnostic framing only. Include the encoded section headers in each group.
-    if not data.startswith(b"\0asm\x01\0\0\0"):
-        raise ValueError("Invalid WASM header")
-    pos = 8
-    while pos < len(data):
-        start = pos
-        label = {0: "custom", 10: "code", 11: "data"}.get(data[pos], "other")
-        pos += 1
-        size = 0
-        for shift in range(0, 35, 7):
-            if pos == len(data) or (shift == 28 and data[pos] > 15):
-                raise ValueError("Invalid WASM section size")
-            byte = data[pos]
-            pos += 1
-            size |= (byte & 127) << shift
-            if byte < 128:
-                break
-        payload = pos
-        pos += size
-        if pos > len(data):
-            raise ValueError("Truncated WASM section")
-        yield label, start, payload, pos
-
-
 def section_hashes(data):
     groups = {name: sha256() for name in ("code", "data", "custom", "other")}
     for label, start, _, end in encoded_sections(data):
@@ -239,18 +215,20 @@ def section_hashes(data):
 RC2_NO_NAMES = "eb224d07d5fee0a34b0b85f4be13bfc48121849945f26dfaf3ab1e60b2f5975e"
 
 
+RC3_TGZ = "ea0946273ae1d22350a235e435706fb5b287b29e791c10977c18bcb69548b934"
+RC3_TAR = "a961f79fac2d466c8dbc1e0acfc28d9c21244d7d39e334c3239142ec2b570c63"
+RC3_FILES = RC2_FILES | {
+    WASM_MEMBER: RC2_NO_NAMES,
+    "package/package.json": "59bc415f9bbbe44c74f5cde927ac3aaaf77bd9cc02b228442774399c254d3737",
+}
+
+
 def without_names_digest(data):
-    # Compare only a single canonical name section. Preserve every other byte,
-    # including ordering, producers, target features and unknown custom sections.
-    ranges = [(start, end) for label, start, payload, end in encoded_sections(data)
-              if label == "custom" and data[payload:end].startswith(b"\x04name")]
-    if len(ranges) != 1:
-        return None
-    (start, end), = ranges
-    return sha256(data[:start] + data[end:]).hexdigest()
+    result = without_names(data)
+    return sha256(result).hexdigest() if result is not None else None
 
 
-def wasm_detail(candidate, raw):
+def wasm_detail(candidate, raw, rc3=False):
     stage = "unavailable"
     if (isinstance(raw, list) and len(raw) == 2 and
             all(isinstance(item, dict) and item.keys() == RC2_RAW.keys() for item in raw)):
@@ -263,9 +241,12 @@ def wasm_detail(candidate, raw):
         sections = section_hashes(data)
     except ValueError:
         return f"pre-bindgen {stage}, invalid WASM framing"
-    changed = [name for name, digest in sections.items() if RC2_SECTIONS[name] != digest]
+    reference = RC2_SECTIONS
+    if rc3:
+        reference = reference | {"custom": "3e01ff42ae70c55a7032795cf2717be59a07b2143403054fe1a09d9a6e90fdbb"}
+    changed = [name for name, digest in sections.items() if reference[name] != digest]
     detail = f"pre-bindgen {stage}, WASM groups: " + (", ".join(changed) or "check section order")
-    if changed == ["custom"]:
+    if changed == ["custom"] and not rc3:
         match = without_names_digest(data) == RC2_NO_NAMES
         detail += ", exact match excluding name" if match else ", name-only match unconfirmed"
     return detail
@@ -275,12 +256,14 @@ def check_candidate_digest(candidate, built, expected, raw=None):
     try:
         check_digest(built["tgz"], expected)
     except ValueError:
-        if expected == RC2_TGZ:
-            detail = mismatch_layer(candidate, built["files"], RC2_FILES, RC2_TAR)
-            if built["files"][WASM_MEMBER] != RC2_FILES[WASM_MEMBER]:
-                detail += ", " + wasm_detail(candidate, raw)
+        if expected in (RC2_TGZ, RC3_TGZ):
+            rc3 = expected == RC3_TGZ
+            files, tar, label = (RC3_FILES, RC3_TAR, "RC3") if rc3 else (RC2_FILES, RC2_TAR, "RC2")
+            detail = mismatch_layer(candidate, built["files"], files, tar)
+            if built["files"][WASM_MEMBER] != files[WASM_MEMBER]:
+                detail += ", " + wasm_detail(candidate, raw, rc3)
             prefix = "::error::" if os.environ.get("GITHUB_ACTIONS") == "true" else ""
-            print(f"{prefix}RC2 archive mismatch, {detail}", flush=True)
+            print(f"{prefix}{label} archive mismatch, {detail}", flush=True)
         raise
 
 

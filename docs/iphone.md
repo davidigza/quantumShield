@@ -8,7 +8,7 @@ This diagnostic is separate from the SDK and the QS01 demo. It uses synthetic ex
 4. Transfer the downloaded JSON privately to the Mac. Record the test date, iPhone model, iOS version and Safari version separately. Omit serial numbers, account identifiers and personal data. Validate the JSON against the same candidate as shown below.
 
 ```sh
-archive=dist/quantumshield-sdk-0.1.0-rc.2.tgz
+archive=dist/quantumshield-sdk-0.1.0-rc.3.tgz
 python3 -B scripts/diagnostic.py "$archive"
 # After transferring the report
 python3 -B scripts/diagnostic.py "$archive" --report "$HOME/Downloads/quantumshield.json"

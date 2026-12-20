@@ -30,6 +30,40 @@ def check_portable(data, registry, workspace):
         raise ValueError("Local build path in WASM output")
 
 
+def encoded_sections(data):
+    # Walk complete sections and preserve the original encoding of each header.
+    if not data.startswith(b"\0asm\x01\0\0\0"):
+        raise ValueError("Invalid WASM header")
+    pos = 8
+    while pos < len(data):
+        start = pos
+        label = {0: "custom", 10: "code", 11: "data"}.get(data[pos], "other")
+        pos += 1
+        size = 0
+        for shift in range(0, 35, 7):
+            if pos == len(data) or (shift == 28 and data[pos] > 15):
+                raise ValueError("Invalid WASM section size")
+            byte = data[pos]
+            pos += 1
+            size |= (byte & 127) << shift
+            if byte < 128:
+                break
+        payload = pos
+        pos += size
+        if pos > len(data):
+            raise ValueError("Truncated WASM section")
+        yield label, start, payload, pos
+
+
+def without_names(data):
+    ranges = [(start, end) for label, start, payload, end in encoded_sections(data)
+              if label == "custom" and data[payload:end].startswith(b"\x04name")]
+    if len(ranges) != 1:
+        return None
+    (start, end), = ranges
+    return data[:start] + data[end:]
+
+
 def main():
     crate, output, *features = sys.argv[1:]
     registry = registry_source()
@@ -37,7 +71,13 @@ def main():
                     "--out-dir", output, "--locked", *features], env=build_env(os.environ, registry),
                    check=True)
     module, = (Path(crate) / output).glob("*_bg.wasm")
-    check_portable(module.read_bytes(), registry, Path.cwd())
+    data = module.read_bytes()
+    check_portable(data, registry, Path.cwd())
+    if Path(crate) == Path("crates/web") and not features:
+        stripped = without_names(data)
+        if stripped is None:
+            raise ValueError("Expected one canonical WASM name section")
+        module.write_bytes(stripped)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component est
 
 ## Private candidate
 
-The SDK 0.1.0-rc.2 is for internal evaluation. [Build and compare the candidate](docs/reproducibility.md), [check Safari on iPhone](docs/iphone.md) and review the [independent assessment brief](security/audit/README.md). No external assessment has been completed.
+The local SDK 0.1.0-rc.3 is for internal evaluation. Its WASM omits debug names for reproducibility. Stack traces may show function indices. [Build and compare the candidate](docs/reproducibility.md), [check Safari on iPhone](docs/iphone.md) and review the [independent assessment brief](security/audit/README.md). No external assessment has been completed.
 
 ## Local verification
 
@@ -39,7 +39,7 @@ npm run test:lifecycle
 npm test
 ```
 
-The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See the [RC2 measurement procedure](benchmarks/rc2.md) and [historical baselines](benchmarks/README.md).
+The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See the [RC3 measurements](benchmarks/rc3.md) and [historical baselines](benchmarks/README.md).
 
 ## Native integration
 

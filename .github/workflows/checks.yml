@@ -86,20 +86,16 @@ jobs:
         run: |
           mkdir -p target/candidate
           archive="$(cd packages/sdk && npm pack --offline --silent --ignore-scripts --pack-destination ../../target/candidate)"
-          test "$archive" = quantumshield-sdk-0.1.0-rc.2.tgz
+          test "$archive" = quantumshield-sdk-0.1.0-rc.3.tgz
           echo "SDK_ARCHIVE=target/candidate/$archive" >> "$GITHUB_ENV"
       - name: Match local archive with two clean builds
         run: python3 -B scripts/reproduce_sdk.py --candidate "$SDK_ARCHIVE"
-      - name: Compare archive digest with reviewed RC2
-        id: reviewed_archive
+      - name: Compare archive digest with reviewed RC3
         run: |
           python3 -B scripts/reproduce_sdk.py --verify-only --candidate "$SDK_ARCHIVE" \
-            --expected-sha256 4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079
-      - name: Diagnose failed RC2 comparison in isolated builds
-        if: failure() && steps.reviewed_archive.outcome == 'failure'
-        run: |
-          python3 -B scripts/test_name_trial.py
-          echo "::notice::Both experimental archives without debug names matched the macOS trial. RC2 remains rejected."
+            --expected-sha256 ea0946273ae1d22350a235e435706fb5b287b29e791c10977c18bcb69548b934
+      - name: Compare both RC3 builds with the reviewed CLI
+        run: python3 -B scripts/test_name_trial.py
       - name: Verify selected inputs against checkout
         run: python3 -B scripts/reproduce_sdk.py --verify-only --candidate "$SDK_ARCHIVE" --revision "$GITHUB_SHA"
       - name: Verify observed Linux helper

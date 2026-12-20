@@ -40,15 +40,15 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | WEB-02 | P1 | DONE | qs_web | QA-08 | Build an iPhone-friendly standalone SDK diagnostic with explicit run and private JSON export, bounded exchanges and module worker check. |
 | QA-09 | P1 | DONE | qs_qa | QA-08 | Test the diagnostic at phone viewport size across browser engines, validate reports and failures without publishing. |
 | REL-08 | P1 | DONE | coordinator | REL-07 | Produce a locally tested private prerelease build with a repeatable candidate verification command and explicit outstanding gates. |
-| CI-04 | P1 | BLOCKED | coordinator | REL-08 | Hosted RC2 at 5d5c0f0 isolated the final difference to custom sections. Obtain authorization to push the name comparison and verify on Linux. Require an immutable corrected revision and successful matching hosted checks before promotion. |
+| CI-04 | P1 | BLOCKED | coordinator | REL-08 | Hosted RC2 at fb2096e failed its archive pin. CI-06 reproduced the experimental package without debug names on both hosts. RC3 is local. Require an authorized immutable revision and passing hosted checks for its exact archive before promotion. |
 | AUDIT-01 | P1 | BLOCKED | coordinator | - | Independent external assessment requires an authorized reviewer and scope. No agent can self-certify. |
-| DEVICE-01 | P2 | BLOCKED | qs_web | - | Repeat the physical Safari diagnostic on RC2. Record the model, date, iOS and Safari versions with a matching report. RC1 passed on iPhone 15 Pro with Safari version unknown. |
+| DEVICE-01 | P2 | BLOCKED | qs_web | - | Repeat the physical Safari diagnostic on RC3. Record the model, date, iOS and Safari versions with a matching report. RC1 passed on iPhone 15 Pro with Safari version unknown. |
 | PLAN-01 | P1 | DONE | coordinator | REL-08 | Record the manual QS01 result separately from RC1 and validate the remaining release and messaging queue. |
 | REL-09 | P1 | DONE | qs_security | REL-08 | Map shipped components to required notices, check advisory coverage and document unresolved provider, license and provenance gaps against the RC1 archive. |
 | AUDIT-03 | P1 | READY | coordinator | AUDIT-01 | Map each finding to a fix or documented resolution, rerun affected tests and obtain independent retest evidence for the revised build. |
 | REL-10 | P1 | READY | coordinator | CI-04,CI-05,REL-09,REL-12,AUDIT-03,QA-13 | Match CI inputs, reviewed revision, SBOM and rebuilt digests. Record a release decision with any unresolved gates blocking promotion. |
 | WEB-03 | P2 | DONE | qs_web | WEB-02,QA-09 | Document Android Chrome device steps and test report validation for both successful and failed downloads without collecting device identifiers. |
-| DEVICE-02 | P2 | BLOCKED | qs_qa | WEB-03 | Obtain a physical Android run with model, OS, Chrome version, date and matching successful candidate report. |
+| DEVICE-02 | P2 | BLOCKED | qs_qa | WEB-03 | Obtain a physical Android RC3 run with model, OS, Chrome version, date and matching successful candidate report. |
 | STD-02 | P2 | DONE | qs_standards | STD-01 | Compare maintained messaging protocols against recipient authentication, key lifecycle, interoperability and browser requirements. Record primary sources and a recommendation or gaps. |
 | API-01 | P2 | DONE | qs_core | STD-02 | Draft a Rust and TypeScript messaging contract with bounds, errors, key ownership, migration and peer test cases. Keep QS01 experimental. |
 | API-02 | P2 | BLOCKED | qs_core | API-01 | After owner approval of protocol and public contract, implement via established providers and pass native, WASM, independent peer and negative tests. |
@@ -77,6 +77,8 @@ The coordinator maintains this table. Run `python3 scripts/work_queue.py` from t
 | AUDIT-05 | P1 | DONE | coordinator | REL-17,QA-17 | Generate a private, explicit file digest inventory for RC2 review. Validate candidate, build inputs, scopes, stale files, unsafe links and optional Git revision without bundling or disclosing files. |
 | WEB-06 | P1 | DONE | qs_web | QA-12 | Reject changed SDK archive identity when a diagnostic page reuses a loaded module. Test same-page retries, metadata failure and restored build in three engines. |
 | REL-18 | P1 | DONE | coordinator | AUDIT-05,REL-05 | Bind both SBOM digests to the candidate review inventory. Reject stale or missing component lists against freshly verified inputs and preserve the prior inventory on failure. |
-| CI-06 | P1 | ACTIVE | coordinator | REL-17 | Compare complete experimental archives built without debug names from two clean compiler outputs and an alternate registry. Keep the approved RC2 and its digest check unchanged. |
+| CI-06 | P1 | DONE | coordinator | REL-17 | Compare complete experimental archives built without debug names from two clean compiler outputs and an alternate registry. Keep the approved RC2 and its digest check unchanged. |
+| REL-19 | P1 | DONE | coordinator | CI-06 | Reject repackaged RC2 bytes even in an empty local dist. Reject conflicting destinations before replacing build evidence. Test matching and rejected paths. |
+| REL-20 | P1 | DONE | coordinator | REL-19,CI-06 | Prepare private 0.1.0-rc.3 locally. Preserve RC2, match the name-free CLI output, reproduce the new archive, test installed consumers and refresh diagnostic and review evidence. |
 
 When a new finding creates work, add one concrete row, its prerequisites and a falsifiable completion check. Never treat blocked rows as passing. Keep completed IDs stable so dependent rows remain meaningful.

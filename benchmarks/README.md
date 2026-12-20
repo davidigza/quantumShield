@@ -1,6 +1,6 @@
 # Historical ML-KEM-768 baseline · 2026-12-19
 
-See the [RC2 measurements](rc2.md) for the current candidate. The original browser run below used experimental.2.
+See the [RC3 measurements](rc3.md) for the current candidate. The original browser run below used experimental.2.
 
 Single local run on Apple M4, 16 GiB, macOS 27.2.1 ARM64. Rust 1.100.1, Cargo default release, no custom CPU flags, wasm-pack 0.15.1 release without wasm-opt, wasm-bindgen 0.2.130, Node 24.22.0. After npm run build run the commands below.
 

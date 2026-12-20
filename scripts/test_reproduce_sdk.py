@@ -10,11 +10,107 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import candidate
 from bindgen_evidence import observe, validate_helpers
 from sdk_policy import check_package
 from reproduce_sdk import RC2_RAW, WASM_MEMBER, section_hashes, wasm_detail, without_names_digest
 from reproduce_sdk import RC2_TGZ, check_candidate_digest, mismatch_layer
 from reproduce_sdk import MEMBERS, check_digest, describe, fresh_registry, inputs, main, verify, verify_revision
+
+
+class LocalStaging(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for folder in ("packages/sdk", "target", "dist"):
+            (self.root / folder).mkdir(parents=True)
+        for name in ("LICENSE", "packages/sdk/LICENSE"):
+            (self.root / name).write_bytes(b"fixture")
+        self.name = "quantumshield-sdk-0.1.0-rc.2.tgz"
+        self.dest = self.root / "dist" / self.name
+        self.report = self.root / "target/sdk-reproducibility.json"
+        self.report.write_bytes(b"prior evidence")
+        (self.root / "packages/sdk/package.json").write_text(json.dumps({
+            "name": "@quantumshield/sdk", "private": True,
+            "license": "Apache-2.0", "version": "0.1.0-rc.2"}))
+        self.enterContext(patch.object(candidate, "ROOT", self.root))
+        self.enterContext(patch.object(candidate, "run", self.pack))
+        self.verify = self.enterContext(patch("candidate.subprocess.run"))
+
+    def pack(self, cwd, *args):
+        (cwd / self.name).write_bytes(b"trial")
+        return json.dumps([{"filename": self.name}])
+
+    def test_wrong_bytes_empty_dist(self):
+        with self.assertRaisesRegex(ValueError, "Archive differs"):
+            candidate.main()
+        self.assertFalse(self.dest.exists())
+        self.verify.assert_not_called()
+        self.assertEqual(self.report.read_bytes(), b"prior evidence")
+
+    def test_rc3_is_pinned_separately(self):
+        manifest = self.root / "packages/sdk/package.json"
+        manifest.write_text(manifest.read_text().replace("rc.2", "rc.3"))
+        self.name = self.name.replace("rc.2", "rc.3")
+        expected = sha256(b"trial").hexdigest()
+        with patch.object(candidate, "RC2_TGZ", expected), self.assertRaisesRegex(ValueError, "Archive differs"):
+            candidate.main()
+        self.verify.assert_not_called()
+        with patch.object(candidate, "RC3_TGZ", expected), redirect_stdout(StringIO()):
+            candidate.main()
+        self.assertEqual(self.verify.call_args.args[0][-2:], ["--expected-sha256", expected])
+        self.assertEqual((self.root / "dist" / self.name).read_bytes(), b"trial")
+
+    def test_unreviewed_version(self):
+        manifest = self.root / "packages/sdk/package.json"
+        manifest.write_text(manifest.read_text().replace("rc.2", "rc.99"))
+        self.name = self.name.replace("rc.2", "rc.99")
+        with self.assertRaisesRegex(ValueError, "Review the new candidate"):
+            candidate.main()
+        self.verify.assert_not_called()
+
+    def test_conflict_precedes_verification(self):
+        self.dest.write_bytes(b"existing")
+        with self.assertRaisesRegex(ValueError, "Existing archive"):
+            candidate.main()
+        self.verify.assert_not_called()
+        self.assertEqual(self.dest.read_bytes(), b"existing")
+
+    def test_existing_link_to_matching_bytes(self):
+        target = self.root / "other"
+        target.write_bytes(b"trial")
+        self.dest.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "unsafe"):
+            candidate.main()
+        self.verify.assert_not_called()
+        self.assertTrue(self.dest.is_symlink())
+
+    def test_filename_matches_version(self):
+        self.name = "quantumshield-sdk-0.1.0.tgz"
+        with self.assertRaisesRegex(ValueError, "archive name"):
+            candidate.main()
+        self.verify.assert_not_called()
+
+    def test_changed_after_check(self):
+        def change(command, **kwargs):
+            command[command.index("--candidate") + 1].write_bytes(b"changed")
+        self.verify.side_effect = change
+        with patch.object(candidate, "RC2_TGZ", sha256(b"trial").hexdigest()), \
+                self.assertRaisesRegex(ValueError, "changed during"):
+            candidate.main()
+        self.assertFalse(self.dest.exists())
+
+    def test_match_and_repeat(self):
+        with patch.object(candidate, "RC2_TGZ", sha256(b"trial").hexdigest()), redirect_stdout(StringIO()):
+            candidate.main()
+            inode = self.dest.stat().st_ino
+            candidate.main()
+        self.assertEqual(self.verify.call_count, 2)
+        self.assertEqual(self.verify.call_args.args[0][-2:],
+                         ["--expected-sha256", sha256(b"trial").hexdigest()])
+        self.assertEqual(self.dest.stat().st_ino, inode)
+        self.assertEqual(self.dest.read_bytes(), b"trial")
 
 
 class RegistryChecks(unittest.TestCase):

@@ -1,5 +1,11 @@
 # Changelog
 
+## Private SDK 0.1.0-rc.3
+
+* Remove the WASM name section from the default SDK to eliminate the observed difference across build hosts. Debug traces may show numeric identifiers. The public API, KEM wire format, demo and separate vector harness are unchanged.
+* Check the exact release archive even on first local staging. Compare generated SDK bindings with the pinned wasm-bindgen CLI in two clean builds.
+* Refresh the mobile diagnostic and dependency evidence. Repeat device tests against this version.
+
 ## Private SDK 0.1.0-rc.2
 
 * Rebuild with an alternate Cargo home and keep previous evidence on failed comparisons.

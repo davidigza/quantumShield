@@ -11,7 +11,7 @@ The candidate exercises the raw key establishment API. The mobile diagnostic is 
 
 ## Private digest inventory
 
-After [building and verifying RC2](../../docs/reproducibility.md), generate the component lists with `python3 -B security/sbom.py`, then run `python3 -B scripts/audit_inventory.py`. The schema 2 report in `target/audit-inventory.json` records fixed repository-relative paths and hashes, the archive digest, its eight member hashes and both CycloneDX file digests. The inventory runs `python3 -B security/sbom.py --check` to compare both lists byte for byte with fresh output from the local WASM, locked dependency graph and npm lockfile. Missing or stale lists stop the check without updating the report. The npm list covers development tools. A local draft reports UNVERIFIED with a null revision. For a reviewed commit use the full ID below.
+After [building and verifying RC3](../../docs/reproducibility.md), generate the component lists with `python3 -B security/sbom.py`, then run `python3 -B scripts/audit_inventory.py`. The schema 2 report in `target/audit-inventory.json` records fixed repository-relative paths and hashes, the archive digest, its eight member hashes and both CycloneDX file digests. The inventory runs `python3 -B security/sbom.py --check` to compare both lists byte for byte with fresh output from the local WASM, locked dependency graph and npm lockfile. Missing or stale lists stop the check without updating the report. The npm list covers development tools. A local draft reports UNVERIFIED with a null revision. For a reviewed commit use the full ID below.
 
 ```sh
 python3 -B scripts/audit_inventory.py --revision "${REVIEWED_COMMIT:?Set the reviewed commit ID}"

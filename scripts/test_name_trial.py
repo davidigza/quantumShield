@@ -1,17 +1,13 @@
-"""Opt-in clean build comparison. Never replace candidate or verification artifacts."""
+"""Compare clean RC3 builds against the pinned CLI in disposable directories."""
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
 import shutil
 import tempfile
 
 from bindgen_release import PINS
-from reproduce_sdk import (ROOT, RC2_FILES, RC2_NO_NAMES, WASM_MEMBER, build, describe,
-                           fresh_registry, inputs, run, without_names_digest)
-
-
-EXPERIMENTAL_TGZ = "abd62db2c9ffde96461ed352dc442027e08a13d7cf8967d89e1a759fd41112fe"
+from reproduce_sdk import (ROOT, RC3_FILES, RC3_TGZ, WASM_MEMBER, build,
+                           fresh_registry, inputs, run)
 
 
 def trial(root, sources, cli, digest, home=None):
@@ -24,26 +20,15 @@ def trial(root, sources, cli, digest, home=None):
     run(root, cli, raw, "--out-dir", stripped, "--typescript", "--target", "web",
         "--remove-name-section")
     module = sdk / WASM_MEMBER.removeprefix("package/")
-    if without_names_digest(module.read_bytes()) != RC2_NO_NAMES:
-        raise ValueError("WASM differs beyond a single name section")
-    names = {Path(key).name for key in RC2_FILES if key.startswith("package/dist/wasm/")}
+    names = {Path(key).name for key in RC3_FILES if key.startswith("package/dist/wasm/")}
     if {path.name for path in stripped.iterdir()} != names:
         raise ValueError("Unexpected binding file set")
     for path in stripped.iterdir():
-        expected = module.parent / path.name
-        if path.name != module.name and path.read_bytes() != expected.read_bytes():
-            raise ValueError("Unexpected binding change")
-    replacement = stripped / module.name
-    if sha256(replacement.read_bytes()).hexdigest() != RC2_NO_NAMES:
-        raise ValueError("CLI output differs from the name section comparison")
-    # Only the disposable build has its module changed. Pack into a separate directory.
-    shutil.copyfile(replacement, module)
-    pack, = json.loads(run(root, "npm", "pack", "./packages/sdk", "--offline",
-                           "--ignore-scripts", "--json", "--pack-destination", str(stripped)))
-    artifact = describe(stripped / pack["filename"])
-    if artifact["files"] != RC2_FILES | {WASM_MEMBER: RC2_NO_NAMES}:
-        raise ValueError("Unexpected experimental package members")
-    return original, artifact
+        if path.read_bytes() != (module.parent / path.name).read_bytes():
+            raise ValueError(f"CLI output differs from SDK build: {path.name}")
+    if original["files"] != RC3_FILES or original["tgz"] != RC3_TGZ:
+        raise ValueError("Unexpected RC3 package")
+    return original
 
 
 def main():
@@ -65,10 +50,7 @@ def main():
             raise ValueError("Alternate registry unused")
         if first != second or inputs(ROOT) != sources:
             raise ValueError("Clean builds or inputs differ")
-        if first[1]["tgz"] != EXPERIMENTAL_TGZ:
-            raise ValueError("Experimental archive differs from the macOS trial")
-        print("Original pair", first[0]["tgz"])
-        print("Experimental pair only", first[1]["tgz"])
+        print("RC3 matches wasm-bindgen --remove-name-section in both builds", first["tgz"])
 
 
 if __name__ == "__main__":

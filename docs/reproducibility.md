@@ -2,9 +2,11 @@
 
 Run from the root with the locked Rust dependencies, initialized npm toolchain and wasm-bindgen matching Cargo.lock available to wasm-pack. Use the same build tools as in [STATUS.md](../STATUS.md). Run the private candidate workflow below. Only use locally built archives. The workflow builds the SDK, demo and separate vector harness, packs to a temporary directory, compares two independent build directories and preserves any different archive already at the destination. It then checks a package consumer, interoperability and lifecycle. Require successful exit of the entire command. The existence of a tarball alone is insufficient.
 
+For RC3, local staging checks the complete archive against the reviewed SHA-256 even on the first run with an empty `dist`. The filename must match the SDK version. Conflicting destinations and symbolic links stop staging before the build report is replaced. The two-build comparison checks the same pin again. RC2 remains archived separately. Keep its artifacts outside the RC3 staging directory.
+
 ```sh
 npm run candidate
-archive=dist/quantumshield-sdk-0.1.0-rc.2.tgz
+archive=dist/quantumshield-sdk-0.1.0-rc.3.tgz
 python3 -B scripts/diagnostic.py "$archive"
 npm run test:package -- --browser --candidate-dir=dist
 npm run test:browsers
@@ -22,7 +24,7 @@ The output at target/sdk-reproducibility.json contains tool versions and hashes.
 
 The web build wrapper uses [rustc path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html) for Cargo registry source paths and checks the resulting WASM for known local path markers. Use Python 3.11 or later. Each full comparison now populates a fresh Cargo home using only the crates.io sparse registry configuration, selected index entries and checksum-verified archives from Cargo.lock. It requires the complete cache from cargo fetch --locked. The second build must unpack js-sys in the alternate location and reproduce all eight files and the tarball. The verifier replaces the prior report only after the requested checks succeed. The quick check reuses the saved evidence. This check covers known host paths and cannot prove that arbitrary private strings are absent.
 
-The [RC1 web job](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed during a combined step. RC1 contains a local Cargo registry path. Retain the old archive privately for historical checks. RC2 requires new device reports and a passing CI run. The workflow now reports build, digest, revision, helper and packaging checks separately.
+The [RC1 web job](https://github.com/davidigza/quantumShield/actions/runs/50497465375/job/155813192574) failed during a combined step. RC1 contains a local Cargo registry path. Retain the old archive privately for historical checks. RC3 requires new device reports and a passing CI run. The workflow now reports build, digest, revision, helper and packaging checks separately.
 
 ## Observe the binding generator
 
@@ -32,37 +34,30 @@ A trusted local host and build scripts are assumed. The trace is observational e
 
 ## Match selected inputs to a reviewed commit
 
-Use a full commit ID obtained from the review or hosted run. The object must already be present locally. After the two-build comparison, set REVIEWED_COMMIT to the full ID of the reviewed revision. The latest recorded RC1 run covers a different revision. Repeat the checks for RC2.
+Use a full commit ID obtained from the review or hosted run. The object must already be present locally. After the two-build comparison, set REVIEWED_COMMIT to the full ID of the reviewed revision. The latest recorded RC1 run covers a different revision. Repeat the checks for RC3.
 
 ```sh
 python3 -B scripts/reproduce_sdk.py --verify-only \
-  --candidate dist/quantumshield-sdk-0.1.0-rc.2.tgz \
-  --expected-sha256 4fa318bb6a37b22ce1f5f99cfb210e8b5e0a4f88e6c000d3bae4875c9f38a079 \
+  --candidate dist/quantumshield-sdk-0.1.0-rc.3.tgz \
+  --expected-sha256 ea0946273ae1d22350a235e435706fb5b287b29e791c10977c18bcb69548b934 \
   --revision "${REVIEWED_COMMIT:?Set the full reviewed commit ID}"
 ```
 
 Omit --verify-only for fresh builds. The check compares the exact path set and byte hashes of the selected licenses, manifests, lockfiles, Rust and TypeScript sources with regular Git blobs. It rejects changed line endings and ignores unrelated working tree changes, including review notes. Git replacement objects are disabled for this lookup. The comparison does not authenticate the commit, validate CI results, compare a remote binary, verify the host toolchain or sign an artifact.
 
-The web job checks the selected inputs against GITHUB_SHA and compares the rebuilt archive with the RC2 digest in the workflow. Review that pin against the [candidate evidence](../security/audit/TEST_EVIDENCE.md) independently of CI. A change to the expected bytes requires a new candidate and review of the pin. A workflow change can also change the check itself.
+The web job checks the selected inputs against GITHUB_SHA and compares the rebuilt archive with the RC3 digest in the workflow. Review that pin against the [candidate evidence](../security/audit/TEST_EVIDENCE.md) independently of CI. A change to the expected bytes requires a new candidate and review of the pin. A workflow change can also change the check itself.
 
-If the reviewed RC2 digest differs, the verifier compares each of the eight members with its local reference hash. When those match, it compares the uncompressed TAR stream to separate TAR changes from gzip encoding changes. GitHub Actions receives an error annotation with fixed member names or the affected container layer. No payload, host path or environment value is included. Every mismatch still fails the job. See the [RC2 evidence](../security/audit/TEST_EVIDENCE.md) before interpreting hosted results.
+If the reviewed RC3 digest differs, the verifier compares each of the eight members with its local reference hash. When those match, it compares the uncompressed TAR stream to separate TAR changes from gzip encoding changes. GitHub Actions receives an error annotation with fixed member names or the affected container layer. No payload, host path or environment value is included. Every mismatch still fails the job. See the [RC3 evidence](../security/audit/TEST_EVIDENCE.md) before interpreting hosted results.
 
 For a changed WASM member, the verifier compares encoded sections in four groups. Code and data use IDs 10 and 11. Custom sections use ID 0. Other standard sections form the fourth group. The annotation lists changes relative to the macOS ARM64 reference. The two pre-bindgen entries correspond to the default and relocated registries, in that order. Both use the default registry reference. The last entry describes the packaged WASM against the packaged reference.
 
 For example, `pre-bindgen match / custom, WASM groups: code` would indicate a custom-section difference for the relocated compiler output and a code difference in the packaged binary. These are byte comparisons. Grouping omits relative order across groups, does not validate instructions and cannot establish the cause. The local relocation test changed intermediate custom sections while both final modules matched. Keep the intermediate files private.
 
-### Name section experiment
+### Name section comparison
 
-Use a fresh isolated directory after the default SDK build and before building the demo, which shares the compiler output path. Use the reviewed wasm-bindgen 0.2.130 CLI on PATH. Keep this output separate from candidate files.
+The [RC2 experiment](../security/audit/TEST_EVIDENCE.md#isolated-name-section-trial) isolated a difference in the WASM name section. For the default web SDK, the build checks the original module for local paths and removes exactly one canonical name section. The remaining bytes retain their original order, including producers and target features. Missing or duplicate canonical sections stop the build. Debug traces may lose readable symbols. The demo and ACVP harness retain their original build paths.
 
-```sh
-trial=$(mktemp -d)
-wasm-bindgen target/wasm32-unknown-unknown/release/quantumshield_web.wasm \
-  --out-dir "$trial" --typescript --target web --remove-name-section
-shasum -a 256 "$trial/quantumshield_web_bg.wasm"
-```
-
-The macOS trial SHA-256 was `eb224d07d5fee0a34b0b85f4be13bfc48121849945f26dfaf3ab1e60b2f5975e`. On a mismatch limited to custom sections, the diagnostic compares that digest with the packaged module excluding exactly one canonically named `name` section. All other bytes retain their original order, including producers and target features. Missing, duplicate or unrecognized names leave the comparison unconfirmed. This diagnostic never changes the archive or its required digest. Omitting debug names reduces stack trace detail. A changed SDK build would require a new candidate and new evidence.
+With the reviewed wasm-bindgen 0.2.130 CLI on PATH, run `python3 -B scripts/test_name_trial.py`. It builds RC3 in temporary directories using the default and relocated Cargo registries. It independently runs the same CLI with `--remove-name-section` on each compiler output and checks the exact WASM, JavaScript and declaration bytes, all eight package members and the complete archive. No difference is ignored in the release digest. The CLI comparison shares the compiler and binding provider.
 
 ## Mobile diagnostic ZIP
 

@@ -11,16 +11,16 @@
 8. Resolve licensing, naming, release controls, SBOM, artifact signing and migration documentation.
 9. Maintain standards, disclosure, dependency and compatibility records.
 
-## Current objective for 0.1.0-rc.2
+## Current objective for 0.1.0-rc.3
 
-Advance the private ML-KEM-768 SDK from local RC2 evidence to an independently reviewed candidate, then prepare a private 1.0.0 readiness report. Resume eligible work by priority in [the queue](BACKLOG.md). Record evidence and blockers per build in [STATUS.md](STATUS.md).
+Advance the private ML-KEM-768 SDK from local RC3 evidence to an independently reviewed candidate, then prepare a private 1.0.0 readiness report. Resume eligible work by priority in [the queue](BACKLOG.md). Record evidence and blockers per build in [STATUS.md](STATUS.md).
 
 | Track | Remaining work |
 | --- | --- |
-| Candidate CI | CI-04 requires an owner-authorized immutable RC2 revision and passing hosted checks against matching inputs. |
+| Candidate CI | RC2 failed the hosted archive check. The [isolated experiment](security/audit/TEST_EVIDENCE.md#isolated-name-section-trial) matched on both hosts. RC3 is prepared locally. CI-04 requires an authorized immutable revision and passing hosted checks on its own pinned bytes. |
 | Assessment | AUDIT-01 requires an authorized independent reviewer and agreed scope. For AUDIT-03, resolve each finding and obtain independent retest evidence. |
 | KEM decision | REL-10 reconciles the reviewed revision, CI, SBOM and rebuilt digests. Record any blocker to promotion. |
-| Devices | DEVICE-01 requires a fresh [Safari run](docs/iphone.md) on RC2. The iPhone 15 Pro result covers RC1 only. DEVICE-02 requires [Chrome on physical Android](docs/android.md). Capture each matching JSON report, model, date, OS and browser versions. |
+| Devices | DEVICE-01 requires a fresh [Safari run](docs/iphone.md) on RC3. The iPhone 15 Pro result covers RC1 only. DEVICE-02 requires [Chrome on physical Android](docs/android.md). Capture each matching JSON report, model, date, OS and browser versions. |
 | Messaging | API-02 starts after owner approval of the [protocol](docs/messaging-options.md) and [API](docs/messaging-api.md). Implement and verify native, WASM, independent peer and negative cases. AUDIT-04 requires independent review, remediation and retest of that scope. |
 | Final report | REL-11 combines the KEM decision, both device reports and messaging assessment with final build checks, migration guidance and outstanding risks. Versioning, public guarantees and publication remain owner decisions. |
 
