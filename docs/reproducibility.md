@@ -47,6 +47,10 @@ The web job checks the selected inputs against GITHUB_SHA and compares the rebui
 
 If the reviewed RC2 digest differs, the verifier compares each of the eight members with its local reference hash. When those match, it compares the uncompressed TAR stream to separate TAR changes from gzip encoding changes. GitHub Actions receives an error annotation with fixed member names or the affected container layer. No payload, host path or environment value is included. Every mismatch still fails the job. See the [RC2 evidence](../security/audit/TEST_EVIDENCE.md) before interpreting hosted results.
 
+For a changed WASM member, the verifier compares encoded sections in four groups. Code and data use IDs 10 and 11. Custom sections use ID 0. Other standard sections form the fourth group. The annotation lists changes relative to the macOS ARM64 reference. The two pre-bindgen entries correspond to the default and relocated registries, in that order. Both use the default registry reference. The last entry describes the packaged WASM against the packaged reference.
+
+For example, `pre-bindgen match / custom, WASM groups: code` would indicate a custom-section difference for the relocated compiler output and a code difference in the packaged binary. These are byte comparisons. Grouping omits relative order across groups, does not validate instructions and cannot establish the cause. The local relocation test changed intermediate custom sections while both final modules matched. Keep the intermediate files private.
+
 ## Mobile diagnostic ZIP
 
 Run the diagnostic staging command above in a trusted, idle workspace. Use only the ZIP path and SHA-256 printed by a successful run. Its name contains the full digest. The ZIP uses sorted entries, fixed dates and permissions and no compression. It contains nine files, including the project license. Older version-named archives may remain on disk.

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from bindgen_evidence import observe, validate_helpers
 from sdk_policy import check_package
+from reproduce_sdk import RC2_RAW, WASM_MEMBER, section_hashes, wasm_detail
 from reproduce_sdk import RC2_TGZ, check_candidate_digest, mismatch_layer
 from reproduce_sdk import MEMBERS, check_digest, describe, fresh_registry, inputs, main, verify, verify_revision
 
@@ -98,6 +99,41 @@ class RevisionChecks(unittest.TestCase):
         git.side_effect = [b"commit\n", b"120000 blob abc\tCargo.toml\0"]
         with self.assertRaisesRegex(ValueError, "Unexpected Git entry"):
             verify_revision(Path("."), "1"*40, {})
+
+
+class WasmDiagnostics(unittest.TestCase):
+    header = b"\0asm\x01\0\0\0"
+
+    def test_grouping_and_encoded_length(self):
+        for kind, group in ((0, "custom"), (10, "code"), (11, "data"), (1, "other")):
+            section = bytes([kind, 128, 1]) + bytes(128)
+            groups = section_hashes(self.header + section)
+            self.assertEqual(groups[group], sha256(section).hexdigest())
+            self.assertEqual(sum(v == sha256(b"").hexdigest() for v in groups.values()), 3)
+
+    def test_invalid_framing(self):
+        for tail in (b"\x00", b"\x0a\x80", b"\x00\x02a", b"\x00" + bytes([128])*4 + b"\x10"):
+            with self.assertRaises(ValueError):
+                section_hashes(self.header + tail)
+        with self.assertRaises(ValueError):
+            section_hashes(b"not wasm")
+
+    def test_fixed_labels_and_build_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "sdk.tgz"
+            content = self.header + b"\x00\x08\x07private"
+            with tarfile.open(candidate, "w:gz") as archive:
+                member = tarfile.TarInfo(WASM_MEMBER)
+                member.size = len(content)
+                archive.addfile(member, BytesIO(content))
+            with patch("reproduce_sdk.RC2_SECTIONS", section_hashes(self.header)):
+                relocated = RC2_RAW | {"custom": "other"}
+                for raw, stage in ((None, "unavailable"), (["bad"]*2, "unavailable"),
+                                   ([RC2_RAW]*2, "match / match"),
+                                   ([RC2_RAW, relocated], "match / custom"),
+                                   ([relocated | {"code": "other"}]*2, "code+custom / code+custom")):
+                    self.assertEqual(wasm_detail(candidate, raw),
+                                     f"pre-bindgen {stage}, WASM groups: custom")
 
 
 class CandidateChecks(unittest.TestCase):

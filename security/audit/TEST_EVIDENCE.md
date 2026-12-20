@@ -2,7 +2,7 @@
 
 ## RC2 · 2026-12-20
 
-The local [candidate procedure](../../docs/reproducibility.md) matched the selected inputs at `9ac1045bb6e625babc1ff08c2dea26b90af1eea4`. The [hosted run](https://github.com/davidigza/quantumShield/actions/runs/50597510419) passed dependencies and four native jobs. The [Linux web job](https://github.com/davidigza/quantumShield/actions/runs/50597510419/job/156124803004) passed the two-build comparison and failed the reviewed archive digest step. The precise difference remains unknown. Later web checks did not run. The hashes below describe local artifacts. Physical device results and independent assessment remain pending.
+The local [candidate procedure](../../docs/reproducibility.md) matched the selected inputs at `9ac1045bb6e625babc1ff08c2dea26b90af1eea4`. The [hosted run](https://github.com/davidigza/quantumShield/actions/runs/50597510419) passed dependencies and four native jobs. The [Linux web job](https://github.com/davidigza/quantumShield/actions/runs/50597510419/job/156124803004) passed the two-build comparison and failed the reviewed archive digest step. The [diagnostic run at 43da487](https://github.com/davidigza/quantumShield/actions/runs/50598487077/job/156127851725) isolated the mismatch to `package/dist/wasm/quantumshield_web_bg.wasm`. The other seven member hashes matched. The cause remains unknown. Later web checks did not run. The hashes below describe local artifacts. Physical device results and independent assessment remain pending.
 
 | Artifact | SHA-256 |
 | --- | --- |

@@ -188,12 +188,72 @@ def mismatch_layer(candidate, files, reference, tar_digest):
     return "identical TAR, different gzip encoding"
 
 
-def check_candidate_digest(candidate, built, expected):
+RC2_RAW = {
+    "code": "6911966f14cef3acdb652f0659fa3c82664d4e095c3fd7f639464de6c4a78f7b",
+    "data": "24f0dc8e5b030d5fd4dba623b72c494da93c1fc2e094518f76d01a8ba9cee3b8",
+    "custom": "9c6cae5b08c636bc334768690ac2fff5695e3cd0b5d51c997b34a3d1c90a1541",
+    "other": "573470dba5a2d64f48099c649abad3a64517849eaff1428a4f55da5f3f882e97",
+}
+WASM_MEMBER = "package/dist/wasm/quantumshield_web_bg.wasm"
+RC2_SECTIONS = {
+    "code": "53900793e8f62484ecb275cd16e5989cd88a99ee34c65fd9079d52d2be118c64",
+    "data": "24f0dc8e5b030d5fd4dba623b72c494da93c1fc2e094518f76d01a8ba9cee3b8",
+    "custom": "e82c59163b89c96640e42ae4b89f6dbcc58692afb1e7fa5ac41f3ef452917e48",
+    "other": "357739f2478f35305721126e1dc47d155f89844f4d763c09e9a9557fbe3d4b4b"
+}
+
+
+def section_hashes(data):
+    # Diagnostic framing only. Include the encoded section headers in each group.
+    if not data.startswith(b"\0asm\x01\0\0\0"):
+        raise ValueError("Invalid WASM header")
+    groups = {name: sha256() for name in ("code", "data", "custom", "other")}
+    pos = 8
+    while pos < len(data):
+        start = pos
+        label = {0: "custom", 10: "code", 11: "data"}.get(data[pos], "other")
+        pos += 1
+        size = 0
+        for shift in range(0, 35, 7):
+            if pos == len(data) or (shift == 28 and data[pos] > 15):
+                raise ValueError("Invalid WASM section size")
+            byte = data[pos]
+            pos += 1
+            size |= (byte & 127) << shift
+            if byte < 128:
+                break
+        pos += size
+        if pos > len(data):
+            raise ValueError("Truncated WASM section")
+        groups[label].update(data[start:pos])
+    return {name: h.hexdigest() for name, h in groups.items()}
+
+
+def wasm_detail(candidate, raw):
+    stage = "unavailable"
+    if (isinstance(raw, list) and len(raw) == 2 and
+            all(isinstance(item, dict) and item.keys() == RC2_RAW.keys() for item in raw)):
+        # Both builds use the default macOS registry as the reference.
+        stage = " / ".join("+".join(k for k in RC2_RAW if item[k] != RC2_RAW[k]) or "match"
+                           for item in raw)
+    with tarfile.open(candidate, "r:gz") as archive:
+        data = archive.extractfile(WASM_MEMBER).read(4 * 1024 * 1024 + 1)
+    try:
+        sections = section_hashes(data)
+    except ValueError:
+        return f"pre-bindgen {stage}, invalid WASM framing"
+    changed = [name for name, digest in sections.items() if RC2_SECTIONS[name] != digest]
+    return f"pre-bindgen {stage}, WASM groups: " + (", ".join(changed) or "check section order")
+
+
+def check_candidate_digest(candidate, built, expected, raw=None):
     try:
         check_digest(built["tgz"], expected)
     except ValueError:
         if expected == RC2_TGZ:
             detail = mismatch_layer(candidate, built["files"], RC2_FILES, RC2_TAR)
+            if built["files"][WASM_MEMBER] != RC2_FILES[WASM_MEMBER]:
+                detail += ", " + wasm_detail(candidate, raw)
             prefix = "::error::" if os.environ.get("GITHUB_ACTIONS") == "true" else ""
             print(f"{prefix}RC2 archive mismatch, {detail}", flush=True)
         raise
@@ -238,10 +298,14 @@ def main():
                 raise SystemExit("Source changed during verification")
             if first != second:
                 raise SystemExit("Builds differ. Previous build evidence preserved.")
+            module = "target/wasm32-unknown-unknown/release/quantumshield_web.wasm"
+            report["preBindgenSections"] = [section_hashes((root / d / module).read_bytes())
+                                            for d in ("a", "b")]
     if args.candidate:
         verify(report, args.candidate, ROOT)
         if args.expected_sha256 is not None:
-            check_candidate_digest(args.candidate, report["first"], args.expected_sha256)
+            check_candidate_digest(args.candidate, report["first"], args.expected_sha256,
+                                   report.get("preBindgenSections"))
             print("Matched reviewed archive SHA-256", args.expected_sha256)
         if args.revision is not None:
             verify_revision(ROOT, args.revision, report["inputs"])
