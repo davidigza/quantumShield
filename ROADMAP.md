@@ -1,6 +1,16 @@
 # Product roadmap
 
-## Primary objective · enterprise data protection
+## Primary objective · portable post-quantum SDK with banking reliability
+
+Follow [ADR 5](docs/decisions/0005-product.md) across all phases. Preserve RC3 and the distinct custody models. Require evidence before claiming any banking capability.
+
+[ADR 6](docs/decisions/0006-delivery.md) sets the order. Implement institution-managed online access first. Keep future offline device decryption separate and prohibit automatic fallback.
+
+1. Qualify an authenticated ML-KEM-768 profile and independent peer. Resolve the trust and lifecycle decisions before implementation.
+2. Share Rust operations between native backends and browser WASM. Expose a simple JS/TS API without mandatory external services. Document key setup, text, JSON and binary data.
+3. Verify bidirectional interoperability, failure handling, recovery and operational limits against the banking criteria in ADR 5. Keep unrelated work secondary.
+
+## Banking integration · enterprise data protection
 
 Build a reusable library for institutions that retain custody of credentials and master keys. Start with synthetic bounded records and a bank-provided adapter. [ADR 3](docs/decisions/0003-enterprise.md) defines scope. The queue controls execution.
 
@@ -12,7 +22,7 @@ Build a reusable library for institutions that retain custody of credentials and
 
 Physical trials are deferred. Messaging is a secondary product track. Its prerequisites remain in force for any release including messaging. Neither is required to exercise the isolated native record experiment.
 
-## Existing portable library and secondary tracks
+## Portable library milestones and secondary tracks
 
 0. Establish baseline, boundaries, provider evidence and acceptance gates. Continue vendor and dependency diligence.
 1. Deliver a single portable ML-KEM-768 API with fallible entropy, validation, typed keys, native, WASM, TypeScript, workers, Node and CI.

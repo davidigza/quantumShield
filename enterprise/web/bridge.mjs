@@ -1,8 +1,8 @@
 // Synthetic integration test only. The Rust host owns the data and wrapping keys.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { host, launch } from './pipe.mjs';
 import { once } from 'node:events';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { records } from './client.ts';
 
@@ -136,55 +136,13 @@ async function exercise(factory, transport) {
 }
 
 async function run(engine) {
-  const child = spawn('enterprise/records/target/debug/examples/test_host', [],
-    { stdio: ['pipe', 'pipe', 'inherit'], timeout: 60000 });
-  const exit = once(child, 'close');
-  const chunks = child.stdout[Symbol.asyncIterator]();
-  async function transport(action, record, data, expected, operation) {
-    const writing = action === 'write' || action === 'writeTracked';
-    assert.equal(data.length, writing ? 4 : 0);
-    const frame = Buffer.alloc(45);
-    frame[0] = {write:1, read:2, writeTracked:3, receipt:4}[action];
-    if (action === 'writeTracked' || action === 'receipt') {
-      assert.equal(frame.write(operation, 29, 16, 'hex'), 16);
-    }
-    frame.write(record, 1, 16, 'hex');
-    if (writing) assert.notEqual(expected, undefined);
-    frame.writeBigUInt64BE(expected === null ? 0n : BigInt(expected), 17);
-    frame.set(data, 25);
-    child.stdin.write(frame, () => frame.fill(0));
-    const reply = {action, record, status: 'Denied'};
-    for (let offset = 0, bytes = []; offset < 29;) {
-      const {value, done} = await chunks.next();
-      assert(!done && value.length <= 29 - offset);
-      bytes.push(...value);
-      offset += value.length;
-      value.fill(0);
-      if (offset === 29) {
-        if (operation) reply.operation = Buffer.from(bytes.slice(13)).toString('hex');
-        reply.status = ['Denied', 'OK', 'Conflict', 'Aborted', 'Indeterminate'][bytes[0]];
-        if (reply.status === 'OK' && (action === 'read' || action === 'receipt')) {
-          reply.revision = Buffer.from(bytes.slice(1, 9)).readBigUInt64BE().toString();
-          if (action === 'read') reply.bytes = bytes.slice(9, 13);
-        }
-        bytes.fill(0);
-      }
-    }
-    return reply;
-  }
+  const {child, exit, transport} = host();
   let browser;
   try {
     if (!engine) {
       assert(await exercise(records, transport));
     } else {
-      const options = {};
-      if (engine === firefox && process.platform === 'darwin') {
-        const home = process.env.QS_RECORDS_BROWSER_HOME ?? (process.cwd() + '/target/browser-home');
-        mkdirSync(home + '/Library/Application Support/Firefox/Profiles', {recursive:true});
-        mkdirSync(home + '/Library/Caches/Firefox', {recursive:true});
-        options.env = {...process.env, HOME:home, CFFIXED_USER_HOME:home};
-      }
-      browser = await engine.launch(options);
+      browser = await launch(engine);
       const page = await browser.newPage({offline: true});
       await page.exposeFunction('bankTestPipe', transport);
       const url = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');

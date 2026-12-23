@@ -1,9 +1,43 @@
 # QuantumShield work queue
 
-The primary product track is organization-managed record encryption under ADR 3. Messaging and physical trials are deferred. Retain all release gates for their respective scopes. The coordinator maintains this table. Run `python3 scripts/work_queue.py` from the repository root. P0 covers regressions and security, P1 release prerequisites, P2 integration and reproducibility, P3 measurements and maintainability. The queue is a planning aid. Only the active goal authorizes work. See STATUS.md for evidence and ROADMAP.md for later phases.
+ADR 5 prioritizes the portable post-quantum Rust/WASM SDK and banking reliability. ADR 3 still governs managed records. Messaging and physical trials are deferred. Retain all release gates for their respective scopes. The coordinator maintains this table. Run `python3 scripts/work_queue.py` from the repository root. P0 covers regressions and security, P1 release prerequisites, P2 integration and reproducibility, P3 measurements and maintainability. The queue is a planning aid. Only the active goal authorizes work. See STATUS.md for evidence and ROADMAP.md for later phases.
 
 | ID | Priority | State | Role | Requires | Acceptance or unblock condition |
 | --- | --- | --- | --- | --- | --- |
+| PQ-01 | P1 | DONE | coordinator | - | Align the product objective, roadmap, work instructions and bank reliability criteria under ADR 5. |
+| PQ-02 | P1 | DONE | qs_standards | PQ-01,BANK-10 | Compare reviewed authenticated ML-KEM-768 profiles for Rust, WASM and native peers. Document custody, failure semantics, banking test criteria and unresolved decisions before implementation. Keep BANK-48 gated. |
+| PQ-03 | P2 | DONE | coordinator | PQ-01 | Probe authenticated TLS 1.3 hybrid capability locally with synthetic credentials, strict group, identity and downgrade failures. No protocol adoption. |
+| PQ-04 | P2 | DONE | qs_qa | PQ-01 | Verify portable SDK and enterprise baselines from current local inputs, inventory and engine checks. Separate prior and new evidence. |
+| PQ-05 | P1 | DONE | qs_web | PQ-01 | Supply and test a bounded WASM integrity loader example in page and worker, reject mismatches before initialization without changing the RC3 distribution. |
+| PQ-06 | P1 | DONE | coordinator | PQ-01 | Compare digests of ephemeral KEM results locally at each test endpoint. Keep raw test secrets out of Playwright and native pipe frames. Preserve RC3 bytes. |
+| PQ-07 | P2 | DONE | qs_standards | PQ-02 | Probe local OpenSSL CMS ML-KEM-768 object support in isolation. Record positive, negative and missing origin authentication evidence without product adoption. |
+| PQ-08 | P1 | BLOCKED | qs_core | PQ-02 | Two distinct profiles selected, managed online first. Require approved identities, revocation and downgrade policy and a qualified product provider with independent end-to-end testing. PQ-15 establishes TLS peer agreement only. Refresh PQ-16 errata before adoption. |
+| PQ-09 | P2 | DONE | coordinator | PQ-01 | Include verified loader tests in CI and private evidence. Validate the changed inventory, CI inputs and SDK diagnostics locally. |
+| PQ-10 | P2 | DONE | coordinator | PQ-05 | Exercise synchronized shared public input snapshots under isolation in real browsers and Node. Document caller synchronization and scope without changing the RC3 API. |
+| PQ-11 | P1 | DONE | coordinator | PQ-02 | Prototype private Rust and WASM delivery policy for synthetic online reads. Deny missing evidence, old revisions, wrong scope, replay, revocation and fallback. |
+| PQ-12 | P1 | DONE | qs_standards | PQ-02 | Reconcile primary standards and provider evidence for PQ-08. Identify exact approval and independent peer requirements. |
+| PQ-13 | P2 | DONE | coordinator | PQ-11,PQ-14 | Test typed API, page and native policy parity, authenticated loopback and documented limits. |
+| PQ-14 | P2 | DONE | qs_qa | PQ-03 | Test synthetic mutual TLS hybrid session delivery on loopback with denial for wrong peer, lost authority and downgrade. |
+| PQ-15 | P1 | DONE | coordinator | PQ-14 | Test a second provider family against the strict mutual TLS fixture, including observed hybrid group, peer rejection and no fallback. |
+| PQ-16 | P1 | DONE | coordinator | PQ-12 | Verify official errata index for online TLS and CMS candidate specifications. Record dispositions or precise retrieval blockers. |
+| PQ-17 | P0 | DONE | coordinator | PQ-13 | Restrict managed read callbacks to exact payload bytes and prevent dispatch after authorization exhausts the deadline. Test cleanup on thrown callbacks and reentrant disposal. |
+| PQ-18 | P1 | DONE | coordinator | PQ-17 | Enforce explicit online profile and trusted revision floor across new managed sessions. Reject offline, unknown or missing profiles before dispatch in native and WASM tests. |
+| PQ-19 | P1 | DONE | coordinator | PQ-18 | Persist synthetic online scope checkpoints. Admit one concurrent claim, deny replay after process exit, and recheck revision and revocation before local TLS response dispatch. |
+| PQ-20 | P1 | DONE | coordinator | PQ-15,PQ-18 | Verify actual desktop browser TLS offers and rejection of an untrusted local origin without trust overrides. Distinguish offered groups from authenticated sessions. |
+| PQ-21 | P1 | DONE | coordinator | PQ-19 | Require an independent trusted checkpoint before reopening an offline authority backup. Reject missed reservations, revision advances, missing scopes and reverted revocations. |
+| PQ-22 | P1 | DONE | coordinator | PQ-20 | Verify a hybrid TLS response with a temporary Firefox profile and a synthetic CA. Retain certificate rejection controls. |
+| PQ-23 | P1 | DONE | coordinator | PQ-22 | Deliver one synthetic native record to Firefox WASM over hybrid TLS and deny stale replay at the host. |
+| PQ-24 | P1 | DONE | coordinator | PQ-19 | Bind a host grant to a verified mTLS peer and current authorization context. Deny a different trusted peer and changes before enqueue. |
+| PQ-25 | P1 | DONE | coordinator | PQ-23 | Gate Firefox reads on an independently selected synthetic session. Deny missing and unselected sessions before host reservation. |
+| PQ-26 | P1 | DONE | coordinator | PQ-25 | Submit a bounded Firefox value over hybrid HTTPS, encrypt in native Rust and recover it on a separately authorized read. Deny duplicate writes. |
+| PQ-27 | P1 | DONE | coordinator | PQ-26 | Extract typed same-origin submission and bounded read adapter. Verify Firefox uses the compiled module and reject malformed responses. |
+| PQ-28 | P1 | DONE | coordinator | PQ-27 | Verify bounded text, serialized JSON and binary records across Firefox, native Rust and WASM. |
+| PQ-29 | P1 | DONE | coordinator | PQ-28 | Bind synthetic formats to distinct scopes and native purposes. Reject mismatches before write or release. |
+| PQ-30 | P1 | DONE | coordinator | PQ-29 | Reconcile a lost Firefox write acknowledgment through a session-authorized native receipt without retrying the write. |
+| PQ-31 | P1 | DONE | coordinator | PQ-30 | Persist a synthetic envelope and scoped receipt together. Verify lookup after writer exit without key recovery and deny duplicate creation. |
+| PQ-32 | P1 | DONE | coordinator | PQ-31 | Require explicit initialization and independent current receipt evidence. Reject missing, stale and divergent SQLite files before commit or lookup. |
+| PQ-33 | P1 | ACTIVE | coordinator | PQ-04 | Stage an installable experimental browser library with key lifecycle, typed API, verified WASM, frontend demo and native interoperability evidence. |
+| FRONT-01 | P1 | DONE | coordinator | - | Ship private frontend package, local encryption, backend handoff, managed record access, key lifecycle guide and packaged browser tests. |
 | BANK-01 | P1 | DONE | coordinator | - | Adopt organization-managed record encryption as primary strategy. Align agents, threat model, objective, roadmap and release gates. Preserve KEM RC3 and defer physical runs and messaging. |
 | BANK-02 | P1 | DONE | qs_core | BANK-01 | Add an isolated native Rust record API with typed tenant, purpose, revision and key binding, external key provider, bounded AEAD and synthetic local verification. |
 | BANK-03 | P1 | DONE | qs_qa | BANK-02 | Verify independent interoperability, negative cases, external credential denial, rotation and revocation without real bank secrets. |
@@ -42,7 +76,17 @@ The primary product track is organization-managed record encryption under ADR 3.
 | BANK-36 | P1 | DONE | qs_core | BANK-31 | Bound native record fields before copying borrowed storage columns and before read permits or comparisons. Verify malformed inputs skip authorization callbacks and key access. |
 | BANK-37 | P1 | DONE | qs_core | BANK-21,BANK-22 | Accept bank-issued per-operation KMS client leases. Check current workload authority before dispatch and after success. Test renewal, denied refresh, in-flight replacement and no retries using synthetic clients. |
 | BANK-38 | P1 | DONE | qs_web | BANK-29 | Recheck disposal and deadline through web reply decoding. Suppress stale data and acknowledgements, clear temporary bytes and verify no retries across all four operations. |
-| BANK-39 | P2 | ACTIVE | coordinator | BANK-28,BANK-38 | Bind the rehearsal to the SQLite runtime and observed desktop engine versions. Reject missing engines and mismatches against the locked Playwright metadata. |
+| BANK-39 | P2 | DONE | coordinator | BANK-28,BANK-38 | Bind the rehearsal to the SQLite runtime and observed desktop engine versions. Reject missing engines and mismatches against the locked Playwright metadata. |
+| BANK-40 | P2 | DONE | qs_qa | BANK-38 | Validate synthetic transaction, isolation, recovery and audit coverage with reproducible test map. |
+| BANK-41 | P2 | DONE | qs_standards | BANK-09,BANK-10 | Evaluate streaming, ML-KEM transport and ML-DSA locally. Prototype eligible profiles or document specific prerequisites and tests. |
+| BANK-42 | P2 | DONE | qs_core | BANK-38 | Deliver isolated Rust demo backend with identity, rotation, denial, outage, inspection, tampering and lost-response recovery. |
+| BANK-43 | P2 | DONE | coordinator | BANK-12 | Deliver TypeScript demo panel and one-command runner with three-engine scenario tests. |
+| BANK-46 | P2 | DONE | qs_perf | BANK-40 | Prepare offline measurement harness for records, provider and SQLite. |
+| BANK-44 | P2 | DONE | qs_perf | BANK-39,BANK-40,BANK-42,BANK-43,BANK-46 | Verify local dependency and package gates and measure record, provider and storage costs separately. |
+| BANK-45 | P2 | DONE | coordinator | BANK-41,BANK-44 | Rehearse final clean copy, index evidence, integration guide and demo limits. |
+| BANK-47 | P2 | BLOCKED | qs_core | BANK-41 | No qualified streaming dependency in the locks. Resume with approved maintained profile, independent peer and atomic file publication contract per research/local-extensions. |
+| BANK-48 | P2 | BLOCKED | qs_standards | BANK-41 | Primitive-only KEM evidence. Require selected authenticated transport protocol, endpoint identities and interoperable peer before bank transport tests. |
+| BANK-49 | P2 | BLOCKED | qs_qa | BANK-41 | Single-provider ML-DSA probe only. Require official vectors, independent provider, approved signed action and signer lifecycle before integration. |
 | OPS-01 | P1 | DONE | coordinator | - | Verify six Codex profiles, bounded delegation, persistent goal, queue validation and handoff. |
 | SEC-01 | P1 | DONE | qs_security | - | Review entropy and cleanup from Rust to generated glue to SDK, record assumptions and concrete follow-ups. |
 | CORE-01 | P1 | DONE | qs_core | SEC-01 | Verify native entropy errors for key generation and encapsulation with no public randomness injection API. |

@@ -1,9 +1,11 @@
 /goal
 
-Prioriza en main el cifrado empresarial de datos con claves y credenciales controladas por cada organización. Sigue ADR 3 y las tareas BANK de BACKLOG.md. Valida Rust, los proveedores de prueba, el límite web y la interoperabilidad con datos sintéticos. Continúa por adaptadores KMS y HSM, ciclo de vida, archivos, streaming y firmas según sus requisitos. Conserva ML-KEM-768 RC3 y los cambios existentes. Aplaza las pruebas físicas y la mensajería. No uses credenciales reales, publiques, hagas commits o pushes, cambies permisos ni asumas decisiones del propietario. Respeta AGENTS.md.
+Desarrolla QuantumShield como una librería de criptografía poscuántica con un único núcleo Rust, ejecutable en navegadores mediante WebAssembly, con una API sencilla para JavaScript y TypeScript, interoperable con el backend y sin dependencias obligatorias de servicios externos. Diseña para entornos bancarios con la máxima fiabilidad demostrable.
+
+Sigue ADR 5, AGENTS.md y las tareas PQ de BACKLOG.md. Conserva ML-KEM-768 RC3 y la custodia institucional de ADR 3. Prioriza un protocolo autenticado revisado, la interoperabilidad en ambos sentidos y la gestión de claves antes de ampliar funcionalidades. Mantén separado el perfil clásico. Exige pruebas de fallos, recuperación, aislamiento y rendimiento con criterios medibles. No declares aptitud bancaria sin validación independiente y aprobación. Usa solo datos sintéticos.
 
 Desarrolla QuantumShield de manera autónoma hasta
-completar todos los hitos técnicamente alcanzables
+completar los hitos de ADR 5 técnicamente alcanzables
 del ROADMAP.md dentro del presupuesto disponible.
 
 Trabaja como ingeniero principal de criptografía

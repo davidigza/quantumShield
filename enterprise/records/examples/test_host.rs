@@ -1,7 +1,7 @@
 //! Test pipe for four-byte synthetic messages. Never expose as a network service.
 #![forbid(unsafe_code)]
 use quantumshield_records::{
-    Context, Envelope, Error, KeyRef,
+    Context, Envelope, Error, KeyRef, decrypt, prepare_rotation,
     receipt::{Journal, OperationId, Receipt, Tracked},
     synthetic::Local,
     transaction::{
@@ -92,7 +92,7 @@ impl Journal for TestStore {
 }
 
 fn main() -> std::io::Result<()> {
-    let trusted = Context {
+    let initial = Context {
         tenant: [1; 16],
         record: [2; 16],
         purpose: 3,
@@ -102,15 +102,25 @@ fn main() -> std::io::Result<()> {
             version: 1,
         },
     };
-    let provider = Local::new(trusted.tenant, trusted.key, |_, ctx| {
-        if ctx.record == [2; 16] {
-            Ok(())
-        } else {
-            Err(quantumshield_records::Error::Denied)
-        }
-    })
-    .unwrap();
-    let stored = TestStore::default();
+    let demo = std::env::args().nth(1).as_deref() == Some("--demo");
+    let online = std::cell::Cell::new(true);
+    let issue = |key| {
+        Local::new(initial.tenant, key, |_, ctx| {
+            if ctx.record != initial.record {
+                Err(Error::Denied)
+            } else if !online.get() {
+                Err(Error::Unavailable)
+            } else {
+                Ok(())
+            }
+        })
+    };
+    let mut trusted = initial;
+    let mut provider =
+        issue(initial.key).map_err(|_| std::io::Error::other("Synthetic provider unavailable"))?;
+    let mut stored = TestStore::default();
+    let mut owner = true;
+    let mut revoked = false;
     let mut input = stdin().lock();
     let mut output = stdout().lock();
     loop {
@@ -121,10 +131,64 @@ fn main() -> std::io::Result<()> {
         input.read_exact(&mut frame[1..])?;
         let mut reply = Zeroizing::new([0u8; 29]);
         reply[13..].copy_from_slice(&frame[29..]);
-        if frame[1..17] == trusted.record {
+        let action = frame[0];
+        let bound = frame[1..17] == trusted.record;
+        // Test operator controls are local to this process. No real identities.
+        if demo && bound && (8..=13).contains(&action) {
+            match action {
+                8 => owner = false,
+                9 => owner = true,
+                10 => revoked = true,
+                11 => online.set(false),
+                12 => online.set(true),
+                _ => {
+                    provider = issue(initial.key)
+                        .map_err(|_| std::io::Error::other("Synthetic reset failed"))?;
+                    stored = TestStore::default();
+                    trusted = initial;
+                    owner = true;
+                    revoked = false;
+                    online.set(true);
+                }
+            }
+            reply[0] = 1;
+        } else if demo && bound && owner && !revoked && (5..=7).contains(&action) {
+            let snapshot = stored.0.borrow().row.clone();
+            if let Some((ctx, item)) = snapshot {
+                match action {
+                    5 => {
+                        reply[0] = 1;
+                        reply[1..9].copy_from_slice(&ctx.revision.to_be_bytes());
+                        reply[9..13].copy_from_slice(&ctx.key.version.to_be_bytes());
+                        reply[13..].copy_from_slice(&item.ciphertext[..16]);
+                    }
+                    6 => {
+                        // This host runs serially, with no interleaving between
+                        // snapshot and save. Retire the prior key only on success.
+                        if let Some(version) = ctx.key.version.checked_add(1)
+                            && let Ok(next) = issue(KeyRef { version, ..ctx.key })
+                            && let Ok((updated, encrypted)) =
+                                prepare_rotation(&provider, &next, &ctx, &item, version)
+                            && stored.save(Some(ctx), updated, encrypted, None).is_ok()
+                        {
+                            trusted = updated;
+                            provider = next;
+                            reply[0] = 1;
+                        }
+                    }
+                    _ => {
+                        let mut copy = (*item).clone();
+                        copy.ciphertext[0] ^= 1;
+                        // Success would indicate a failed integrity test.
+                        reply[0] = u8::from(decrypt(&provider, &ctx, &copy).is_ok());
+                    }
+                }
+            }
+        } else if bound && owner && !revoked {
             let tracked = OperationId::new(u128::from_be_bytes(frame[29..45].try_into().unwrap()))
                 .and_then(|id| Tracked::new(&stored, trusted, id).ok());
-            match (frame[0], tracked.as_ref()) {
+            let lost = demo && action == 14;
+            match (if lost { 3 } else { action }, tracked.as_ref()) {
                 (1, None) | (3, Some(_)) => {
                     let sink: &dyn AtomicStore = match &tracked {
                         Some(handle) => handle,
@@ -153,6 +217,7 @@ fn main() -> std::io::Result<()> {
                         Err(PrepareError::Failed(quantumshield_records::Error::Denied)) => 0,
                         Err(PrepareError::Failed(_)) => 3,
                         Ok(change) => match change.commit() {
+                            Ok(_) if lost => 4,
                             Ok(_) => 1,
                             Err(CommitError::Denied) => 0,
                             Err(CommitError::Conflict) => 2,

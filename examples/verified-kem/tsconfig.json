@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true,
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "paths": {"@quantumshield/sdk": ["../../packages/sdk/dist/index.d.ts"]}
+  },
+  "files": ["loader.ts"]
+}

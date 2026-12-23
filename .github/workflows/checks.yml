@@ -120,4 +120,6 @@ jobs:
       - run: npm run test:package -- --browser --candidate-dir=target/candidate
       - run: npm run test:lifecycle
       - run: npm run test:browsers
+      - run: node_modules/.bin/tsc -p examples/verified-kem
+      - run: node examples/verified-kem/test.mjs
       - run: npm test

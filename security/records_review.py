@@ -19,6 +19,8 @@ ARCHITECTURE.md SECURITY.md THREAT_MODEL.md docs/decisions/0003-enterprise.md
 security/audit/RECORDS.md security/records_review.py security/test_records_review.py
 security/records_inventory.py security/test_records_inventory.py
 security/inventory.py security/check_npm.py security/verify_files.py security/verify_npm.py
+enterprise/FLOW.md enterprise/demo.sh enterprise/web/demo.html enterprise/web/demo.ts
+enterprise/web/demo.mjs enterprise/web/pipe.mjs
 enterprise/README.md enterprise/check.sh enterprise/records-inventory.json
 enterprise/records/Cargo.toml enterprise/records/Cargo.lock
 enterprise/records/src/lib.rs enterprise/records/src/kms.rs enterprise/records/src/policy.rs

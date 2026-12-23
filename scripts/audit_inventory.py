@@ -34,6 +34,7 @@ SCOPE = {
     "test": """
         crates/core/examples/interop.rs crates/core/tests/acvp.rs crates/core/tests/provider_boundary.rs
         test-vectors/README.md test-vectors/extract.py test-vectors/test_extract.py test-vectors/ml-kem-768.txt
+        examples/verified-kem/loader.ts examples/verified-kem/tsconfig.json examples/verified-kem/test.mjs
         tests/interop.mjs tests/check.mjs tests/lifecycle.mjs tests/scoped-memory.mjs tests/worker.mjs
         tests/node-worker.mjs tests/package.mjs tests/type-contract.ts tests/consumer-worker.ts
         apps/web/app.js apps/web/index.html apps/web/style.css web-test.mjs
@@ -44,6 +45,7 @@ SCOPE = {
     """.split(),
     "reference": """
         ARCHITECTURE.md THREAT_MODEL.md SECURITY.md README.md security/README.md
+        examples/verified-kem/README.md docs/decisions/0005-product.md
         docs/decisions/0001-kem.md docs/decisions/0002-scoped-sdk.md docs/reproducibility.md
         security/audit/TECHNICAL_SCOPE.md research/providers.md research/kem-guidance.md
         research/libcrux-evidence.md

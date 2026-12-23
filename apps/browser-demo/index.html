@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>QuantumShield · Laboratorio ML-KEM</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.ts"></script>
+</head>
+<body>
+<header>
+  <strong><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 2 30 7V17Q29 28 16 34Q3 28 2 17V7Z M9 12 16 9 23 12V18L16 25 9 18Z M16 17 26 27"/></svg>QuantumShield</strong>
+  <span>SDK experimental</span>
+</header>
+<main>
+  <div class="label">ML-KEM-768 &nbsp; / &nbsp; Rust + WebAssembly</div>
+  <h1>Un secreto compartido</h1>
+  <p class="lead">Simula dos participantes en este navegador. Comprueba si ambos obtienen los mismos 32 bytes sin enviarse el secreto.</p>
+  <section aria-label="Intercambio local">
+    <div class="diagram">
+      <article>
+        <div class="avatar">A</div>
+        <h2>Alice</h2>
+        <p>Genera un par de claves y conserva la privada para desencapsular.</p>
+      </article>
+      <div class="transfer">
+        <div>Clave pública <b id="public-size">—</b></div>
+        <div class="line"></div>
+        <div class="line reverse"></div>
+        <div>Encapsulado <b id="cipher-size">—</b></div>
+      </div>
+      <article>
+        <div class="avatar bob">B</div>
+        <h2>Bob</h2>
+        <p>Usa la clave pública de Alice para obtener un secreto y un encapsulado.</p>
+      </article>
+    </div>
+    <div class="controls">
+      <button id="run" disabled>Iniciar intercambio</button>
+      <output id="status" data-state="loading" aria-live="polite">Cargando WebAssembly…</output>
+      <div class="time">Tiempo local <b id="elapsed">—</b></div>
+    </div>
+  </section>
+  <footer>
+    <p><strong>Qué se mide</strong> Desde la generación de claves hasta la comparación y la liberación de recursos. Cada ejecución usa claves nuevas.</p>
+    <p><strong>Límites de la prueba</strong> Ambos roles se ejecutan en la misma página. ML-KEM por sí solo no autentica identidades ni cifra mensajes. Solo para pruebas.</p>
+  </footer>
+</main>
+</body>
+</html>

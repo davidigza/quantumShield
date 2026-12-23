@@ -4,7 +4,7 @@ On main, work on the product. Communicate decisions, progress, evidence and risk
 
 ## Current product objective
 
-Follow [ADR 3](docs/decisions/0003-enterprise.md) and BANK tasks in BACKLOG.md. The owner-facing goal template is in .codex/instruccions/promtps. Prioritize organization-managed record protection over messaging. Keep existing RC3 checks intact. Use synthetic records and test credentials only. Never access a live bank, cloud account or token without specific authority. Keep credentials and key material out of browser configuration, logs and fixtures. Check the separate Cargo workspace under enterprise/records and the portable workspace when shared inputs change. Record explicit limitations on key custody and audit evidence.
+Follow [ADR 5](docs/decisions/0005-product.md). Prioritize one Rust post-quantum core, browser WASM, a simple JS/TS SDK and native backend interoperability without mandatory external services. Require measurable banking reliability throughout. Start with PQ tasks in BACKLOG.md and preserve ADR 3 custody controls. Keep the classical frontend separate. The owner-facing goal template is in .codex/instruccions/promtps. Keep existing RC3 checks intact. Use synthetic records and test credentials only. Never access a live bank, cloud account or token without specific authority. Keep credentials and key material out of browser configuration, logs and fixtures. Check the separate Cargo workspace under enterprise/records and the portable workspace when shared inputs change. Record explicit limitations on key custody and audit evidence.
 
 ## Persistent work
 

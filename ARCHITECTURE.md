@@ -2,7 +2,7 @@
 
 ## Enterprise records
 
-[ADR 3](docs/decisions/0003-enterprise.md) defines the primary track. The bank's trusted application authenticates, chooses policy and supplies the expected record context. A native provider controls wrap and unwrap under institution-managed keys. The database holds ciphertext and protected data keys. Only authorized applications receive plaintext after authentication of the complete record. Keep the web transport, provider and storage independently replaceable. No enterprise code is bundled in RC3.
+[ADR 5](docs/decisions/0005-product.md) prioritizes a shared Rust core for browser WASM and native backends. [ADR 3](docs/decisions/0003-enterprise.md) defines the banking custody boundary. The bank's trusted application authenticates, chooses policy and supplies the expected record context. A native provider controls wrap and unwrap under institution-managed keys. The database holds ciphertext and protected data keys. Only authorized applications receive plaintext after authentication of the complete record. Keep the web transport, provider and storage independently replaceable. No enterprise code is bundled in RC3.
 
 ## Portable KEM architecture
 

@@ -15,3 +15,4 @@ python3 -B security/records_inventory.py
 node_modules/.bin/tsc -p enterprise/web --noEmit false --outDir target/enterprise-web
 node enterprise/web/test.mjs
 PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$PWD/target/browsers}" node enterprise/web/bridge.mjs
+PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$PWD/target/browsers}" node enterprise/web/demo.mjs --test

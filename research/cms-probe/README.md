@@ -1,0 +1,9 @@
+# PQ-07 · Native CMS recipient capability
+
+Run `python3 research/cms-probe/check.py` from the repository root with OpenSSL 4.1.0 on PATH. The probe runs offline, ignores the ambient OpenSSL configuration, uses the default provider and creates ephemeral keys in a private temporary directory. File cleanup provides no secure-erasure guarantee. Use synthetic data only. No private material, message bytes, envelope bytes or subprocess diagnostics are printed.
+
+On 2026-12-23 the local 4.1.0 CLI round-tripped 73,728 bytes. OpenSSL ASN.1 labels matched AuthEnvelopedData, KEMRecipientInfo, ML-KEM-768, HKDF-SHA256, AES-256 key wrap, data and AES-256-GCM. This checks observed labels, without claiming full DER validation or standards conformance. The wrong recipient, changed body, changed final byte and one-byte truncation each returned a nonzero exit with zero output bytes. The harness buffers all output until exit and treats any rejected output as a test failure. Do not rely on early plaintext withholding by other APIs, versions or streaming modes.
+
+The certificate is a short-lived synthetic recipient key container signed by a test-only Ed25519 key. No issuer chain, revocation check, sender signature or account binding is validated. The encryption operation has the recipient certificate and uses no sender credential. Successful decryption therefore gives no authenticated sender identity. Both sides use one library. This does not qualify a Rust or WASM provider, independent peer, service, bank custody, deployment profile or migration path.
+
+See [PQ-02](../pq-profiles.md) for admission criteria, [RFC 9936 §2.1](https://www.rfc-editor.org/rfc/rfc9936.html#section-2.1) for ML-KEM support and [RFC 5083 §2](https://www.rfc-editor.org/rfc/rfc5083.html#section-2) for CMS authenticated envelopes.

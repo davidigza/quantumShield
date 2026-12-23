@@ -2,7 +2,13 @@
 
 QuantumShield first-party code is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies and external fixtures retain their own terms. See [private security reporting](SECURITY.md).
 
-The primary development track is [enterprise record protection](enterprise/README.md) with organization-managed keys and a trusted native backend. It is an isolated experiment for synthetic data. The authenticated web client contract, provider policy and experimental record format are separate from the KEM SDK.
+The [product objective](docs/decisions/0005-product.md) is a portable post-quantum Rust library for browsers via WebAssembly, with a simple JavaScript and TypeScript API and interoperable backends. Banking reliability is a qualification target. The core must work without mandatory external services.
+
+The banking integration experiment covers [enterprise record protection](enterprise/README.md) with organization-managed keys and a trusted native backend. It is an isolated experiment for synthetic data. The authenticated web client contract, provider policy and experimental record format are separate from the KEM SDK.
+
+## Frontend integration
+
+Start with the [private frontend package](packages/frontend/README.md) for text, JSON, bytes, device enrollment and authorized server reads. [ADR 4](docs/decisions/0004-frontend.md) separates classical device encryption from managed record custody and the portable KEM.
 
 ## Existing KEM SDK
 
@@ -70,6 +76,8 @@ The API implements raw [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) enc
 
 ## TypeScript and JavaScript
 
+For a browser page or worker, start with the [verified RC3 loader](examples/verified-kem/README.md). It checks a bounded WASM response against the trusted archive pin before the first initialization in that realm. Use it consistently in place of the default initializer. See [authenticated protocol options](research/pq-profiles.md) for the separate identity and delivery requirements.
+
 After building, run `cd packages/sdk && npm pack` and install the generated tgz in a consumer. The SDK is private and ESM-only. Browser and module worker entry points use the same interface. Serve the adjacent WASM file over HTTPS or localhost as application/wasm. Ensure the bundler preserves its URL. Only allow trusted module bytes and scripts. Account for the CSP rules for WASM compilation and worker loading.
 
 ```ts
@@ -98,7 +106,7 @@ const url = new URL(import.meta.resolve('@quantumshield/sdk/module.wasm'));
 const kem = await initializeKem(new Uint8Array(await readFile(url)));
 ```
 
-Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. Raw KEM calls are synchronous and can throw. The scoped helpers return promises. The SDK checks Uint8Array lengths before crossing into WASM. Use a dedicated module worker for batches and keep its key there. See the [worker smoke test](tests/worker.mjs) and the [installed Vite consumer](tests/package.mjs). The latter uses worker.format set to es and a non-root base URL. No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
+Initialization is shared per module instance. The first call selects the module. Initialization failures reject the promise. Raw KEM calls are synchronous and can throw. The scoped helpers return promises. The SDK checks Uint8Array lengths before crossing into WASM. Prefer ordinary, exclusively owned arrays. For views over SharedArrayBuffer the caller must prevent all concurrent writes during the synchronous copy. This copy has no atomicity guarantee. The shared input tests cover synchronized public data only. Use a dedicated module worker for batches and keep its key there. See the [worker smoke test](tests/worker.mjs) and the [installed Vite consumer](tests/package.mjs). The latter uses worker.format set to es and a non-root base URL. No private-key export is available. The private key remains in WASM until disposal or eventual collection. Returned secrets enter JS memory. Explicit clearing is best effort. Neither garbage collection nor disposal guarantees complete erasure.
 
 ## Previous prototype
 

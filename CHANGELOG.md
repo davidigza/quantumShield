@@ -1,7 +1,49 @@
 # Changelog
 
+## Unreleased · portable integration
+
+* Check the synthetic receipt journal against a separate current reference on write, lookup and before native read.
+
+* Persist the synthetic envelope and receipt together and verify scoped lookup after native writer exit.
+
+* Reconcile a lost Firefox write acknowledgment using a separate authorized lookup of the in-memory Rust receipt.
+
+* Bind each synthetic browser format to a distinct authorization scope and authenticated native record purpose.
+
+* Exercise strict UTF-8, compact JSON and binary records in the private Firefox and native Rust trial.
+
+* Extract a private typed browser adapter for synthetic cents with bounded reads and explicit uncertain write outcomes.
+
+* Exercise one-use Firefox submission, native in-memory encryption and separately authorized readback over hybrid TLS.
+
+* Check Firefox synthetic session selection and removal before managed record reservation.
+
+* Bind synthetic Node mTLS reads to a host enrollment and recheck authorization before enqueue.
+
+* Exercise synthetic Rust record delivery and stale-session denial over hybrid HTTPS in Firefox with the private WASM policy.
+
+* Add an opt-in Firefox hybrid TLS loopback test with isolated synthetic trust and a clean-profile rejection control.
+
+* Check restored synthetic authorization state against an independent scope list including revoked scopes before permitting managed reads.
+
+* Reserve managed read sequences across processes in the synthetic online fixture and check revocation again before response dispatch.
+
+* Require an explicit managed-online profile and trusted sequence and revision checkpoints when opening the private read trial. The prior positional connect signature has been replaced.
+
+* Isolate borrowed managed-read payloads from surrounding transport buffers and stop expired requests before dispatch in the private trial.
+
+* Add an isolated managed read trial with a shared native/WASM Rust policy, private TypeScript API, synthetic mutual TLS loopback and three-engine denial tests. RC3 and the enterprise format are unchanged.
+
+* Add a private verified WASM initialization example for pages and workers. Test integrity rejection, retry and single initialization in desktop browsers.
+* Compare SHA-256 digests in the native and browser KEM test harness instead of transporting raw shared secrets across process boundaries. Add sha2 as a development dependency only. RC3 archive bytes remain unchanged.
+
+## Unreleased · private frontend
+
+* Add a standalone ESM package for Web Crypto device recipients, restricted compact JWE, explicit IndexedDB enrollment and existing managed record sessions. Keep KEM RC3 and enterprise storage unchanged.
+
 ## Unreleased · enterprise experiment
 
+* Add an offline synthetic record panel and exercise rotation, denial, tampering and lost acknowledgements in three desktop engines.
 * Record SQLite and observed desktop engine versions in private review evidence. Compare all three engines with locked Playwright metadata.
 * Recheck web deadlines and session disposal after decoding replies. Discard expired read copies and treat interrupted write acknowledgements as uncertain.
 * Support bank-issued KMS clients per operation. Reject expired or superseded workload leases without automatically resubmitting calls.

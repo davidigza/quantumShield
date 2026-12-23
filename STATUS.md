@@ -1,9 +1,132 @@
-# Engineering status · 2026-12-22
+# Engineering status · 2026-12-23
 
+## PQ-32 · journal restore and independent reference
+
+In experiments/managed-read, sh build.sh and Node journal-test.mjs, recovery-test.mjs, authority-test.mjs, receipt-test.mjs and test.mjs passed. The first alias test exposed acceptance of the same file as both databases. Device and inode checks now reject that case. Missing files, stale primary and altered ciphertext failed closed. An injected second-insert failure left no conflicting commit. Two native writers yielded one confirmed receipt. Firefox browser-tls/check.sh --loss, --formats and --records passed. The [restore check](experiments/managed-read/README.md) assumes a separately preserved current reference. Coordinated rollback, institutional custody and independent assessment remain open.
+
+## PQ-31 · scoped receipt after native process exit
+
+In experiments/managed-read, sh build.sh and node journal-test.mjs passed. The writer received SIGTERM after storage. Fresh processes confirmed one matching receipt, rejected another purpose and operation, and left the database unchanged on lookup. Duplicate creation failed. The browser-tls/check.sh --loss, --formats and --records runs confirmed post-exit denial and authorized lookup from Firefox. Node test.mjs passed. The [trial](experiments/managed-read/README.md) assumes trusted intact SQLite storage and a surviving host session. Provider keys remain ephemeral. Institutional custody, recovery, identity and provider qualification remain open under PQ-08.
+
+## PQ-30 · lost acknowledgment reconciliation
+
+In experiments/managed-read, sh build.sh passed including native duplicate and cross-purpose receipt tests. Node receipt-test.mjs, formats-test.mjs, cents-test.mjs and test.mjs passed. Firefox check.sh --loss under browser-tls observed one dropped acknowledgment and two positive lookups around a denied duplicate, then read the original JSON. Unknown operation and removed lookup grant remained indeterminate. Both --formats and --records passed. The [receipt](experiments/managed-read/README.md) shares the ephemeral row lifetime. No restart guarantee or institutional journal qualification. PQ-08 remains open.
+
+## PQ-29 · format-specific authorization
+
+In experiments/managed-read, sh build.sh verified four matching and twelve mismatched native purposes for identical plaintext. Node formats-test.mjs and cents-test.mjs passed. Both sh browser-tls/check.sh --formats and --records passed, including wrong-format creation and read before successful use. Node test.mjs also passed. The [fixture mapping](experiments/managed-read/README.md) is synthetic. It does not validate business schemas or resolve PQ-08 institutional identity, policy, custody or provider qualification.
+
+## PQ-28 · bounded application formats
+
+In experiments/managed-read, sh build.sh, node formats-test.mjs, node cents-test.mjs, sh browser-tls/check.sh --formats, sh browser-tls/check.sh --records and node test.mjs passed. Firefox 162.0.1 exercised separate Unicode, serialized JSON and 200-byte binary round trips with native encryption and WASM-gated delivery over hybrid TLS. The [adapter](experiments/managed-read/README.md) assumes a trusted external schema. Its 200-byte limit is specific to this fixture. PQ-08 remains open for institutional policy and provider qualification.
+
+## PQ-27 · typed Firefox integration
+
+In experiments/managed-read, `sh build.sh`, `node cents-test.mjs` and `sh browser-tls/check.sh --records` passed. Firefox 162.0.1 used the compiled submitCents and centsHost adapter for one creation and one WASM-gated delivery. The host observed 200 then 403 for read and replay. Node mock tests covered invalid amounts, scope and sequence mismatches, malformed JSON, body bounds, HTTP rejection and ambiguous writes without retries. The [example](experiments/managed-read/README.md) is private and limited to synthetic cents. PQ-08 still needs institutional identity, policy and provider qualification.
+
+## PQ-26 · Firefox submission and native readback
+
+In experiments/managed-read, `sh build.sh` and `sh browser-tls/check.sh --records` passed. Firefox 162.0.1 completed eleven verified hybrid handshakes. One create and one read succeeded. Unauthorized submission, wrong size and overwrite failed. The callback matched the browser-generated value. The clean profile rejected the certificate. Node authority-test.mjs verified revocation during a deferred producer using a controlled promise. Recovery, binding, loopback, test.mjs and peer.sh passed. The native provider and row are ephemeral. PQ-08 remains open for institution-approved identity, policy, custody and provider evidence.
+
+## PQ-25 · Firefox session selection
+
+`sh experiments/managed-read/browser-tls/check.sh --records` passed on Firefox 162.0.1 with seven verified full hybrid connections, two markers, one native delivery and four denials. Missing cookie, absent grant, stale replay and removed grant all failed. The fresh sequence assigned to a different session remained unused. The clean profile rejected the certificate. The --firefox regression and all three PQ-20 negative controls passed. Host selection simulates login. PQ-08 requires an approved institutional identity source, policy and qualified deployment provider.
+
+## PQ-24 · synthetic host identity binding
+
+In experiments/managed-read, `node binding-test.mjs`, `node loopback.mjs`, `node test.mjs` and `sh peer.sh` passed. A second trusted TLS client reached the application and was denied before native invocation. Each enrollment field mismatch and authority outage preserved the initial sequence. A generation change during production denied enqueue, cleared the buffer and consumed the sequence. The bound client completed native-to-Node WASM delivery. Both Go/Node roles and three simulated browser policies passed. These checks cover an ephemeral host mapping only. Firefox client identity, real policy authority and provider qualification remain open under PQ-08.
+
+## PQ-23 · Firefox managed read
+
+The [managed trial](experiments/managed-read/README.md) passed build.sh and browser-tls/check.sh --records on macOS. Firefox 162.0.1 completed three full TLS 1.3 X25519MLKEM768 handshakes for the marker, HTTP 200 record and HTTP 403 stale retry. One native invocation, one WASM-authorized callback and cleared borrowed bytes were verified. The clean profile generated one certificate alert. The --firefox regression, authority-test.mjs, recovery-test.mjs and test.mjs also passed. Modules are supplied locally. The grant is fixed and client identity remains unverified. PQ-08 still needs an approved identity binding, deployment policy and qualified provider.
+
+## PQ-22 · Firefox authenticated loopback transport
+
+On macOS, `sh experiments/managed-read/browser-tls/check.sh --firefox` passed Go vet, build and all three PQ-20 negative controls. Firefox 162.0.1 reported TLS 1.3 and the expected issuer. The Go peer recorded two hybrid offers, one full X25519MLKEM768 handshake, one marker response and one certificate alert from the clean profile. Temporary profile removal passed after separating the test home from profile storage. Earlier macOS-protected Downloads and Library directories remain under target/qs-firefox-hjGcqZ without the two test profiles. This supersedes the pending positive transport check in PQ-21. PQ-08 still needs institutional identity, policy, provider qualification and independent integration evidence.
+
+
+## PQ-21 · synthetic restore admission
+
+`node experiments/managed-read/recovery-test.mjs` rejected backups predating a consumed sequence, revision advance or revocation and rejected incomplete or duplicate trusted scope lists. A matching backup retained revocation, allowed a fresh read on another scope and refused its replay. The controlled exercise assumes an independent, current reference and trusted storage during recovery. The host must route restores through [restoreAuthority](experiments/managed-read/README.md). Live opens do not detect filesystem rollback. No external authority service or key recovery was exercised.
+
+`node experiments/managed-read/authority-test.mjs` and `node experiments/managed-read/test.mjs` passed including the two-process test, local Node mutual TLS path and simulated policy in all three desktop engines. Positive browser trust remains pending. PQ-08 still needs deployment-specific trust, authorization policy and product provider evidence.
+
+## PQ-20 · desktop TLS negative control
+
+`sh experiments/managed-read/browser-tls/check.sh` passed on macOS with the pinned Go 1.26.12 test peer and local browser permission after sandbox launch denial. Chromium 161.0.8219.4 and Firefox 162.0.1 each offered TLS 1.3 and X25519MLKEM768 once. WebKit 27.2 did so twice. Each observed ClientHello resulted in a remote certificate alert. Firefox reported a generic navigation error, so the test requires the server-side alert count as well. Zero accepted handshakes and zero HTTP responses. The [test description](experiments/managed-read/README.md) distinguishes this negative control from the authenticated Go and Node exchange. No trust exceptions or changes to RC3. A verified positive browser session and PQ-08 product provider qualification remain open.
+
+## PQ-19 · synthetic online authorization across sessions
+
+[Managed read authority](experiments/managed-read/README.md) now reserves a sequence in SQLite before invoking the native test producer and rechecks the grant at synchronous response enqueue. `node experiments/managed-read/authority-test.mjs` admitted exactly one of two competing processes. A child exited with code 17 between reservation and response. Its reservation persisted and replay was denied. Revision changes, later claims, revocation, provider failure and full-width counters passed.
+
+`node experiments/managed-read/test.mjs` confirmed one native invocation across two clients presenting the same initial checkpoint. The Node TLS integration and the simulated Chromium, Firefox and WebKit policy cases passed. `node experiments/managed-read/loopback.mjs` and `sh experiments/managed-read/peer.sh` passed including both Go and Node transport roles. An intact authority database and a trusted mapping from the single authenticated peer to the test grant are assumed. No production trust anchors, persistent master keys or protection against restoring the authority itself from stale backup. PQ-08 remains open.
+
+## PQ-18 · owner-selected delivery order
+
+[ADR 6](docs/decisions/0006-delivery.md) records two profiles, managed online first. Updated [private API and example](experiments/managed-read/README.md). Rust and TypeScript require explicit managed-online selection and a positive trusted revision floor. Restored sessions reject old revisions and consumed sequences before transport dispatch. This depends on independent, durable host checkpoints and does not implement offline decryption.
+
+`sh experiments/managed-read/build.sh` passed three native tests, frozen builds, Clippy, binding generation and strict TypeScript. `node experiments/managed-read/test.mjs` passed Node WASM, native synthetic read over local mutual TLS and simulated policy in Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. No RC3 changes. PQ-08 still needs implementation-specific identity, revocation and downgrade policy and provider acceptance. The owner decision on order is settled.
+
+## PQ-17 · managed read payload isolation and dispatch deadline
+
+Reproduced a one-byte subview exposing its 16-byte backing store to the callback. A synchronous 15 ms authority check also triggered one dispatch despite a 3 ms budget. The adapter now copies only the bounded payload into an exact-length array, clears the transport view before release and checks the monotonic deadline before dispatch. The added matrix checks zero late dispatches, intact adjacent bytes, shadowed length, cleanup after exceptions and disposal from a callback. Clearing remains best effort and cannot erase retained copies.
+
+`sh experiments/managed-read/build.sh` and `node experiments/managed-read/test.mjs` passed on Node 24.22.0, native Rust with local mutual TLS, and the simulated browser policy in Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. No RC3 input changed. PQ-08 remains gated on product decisions and provider qualification.
+
+## PQ-15 and PQ-16 · independent transport and standards evidence
+
+[Independent transport instructions](experiments/managed-read/README.md) and [admission evidence](research/pq08-admission.md). The machine had no Go on PATH. The official archive checksum matched both the developer download list and the HTTPS manifest. Go 1.26.12 was unpacked into ignored project-local target only. After sandbox listener denial, `sh experiments/managed-read/peer.sh` passed on loopback with Node/OpenSSL and Go acting in both roles. Three deliveries succeeded, while three disallowed connections failed. Repeated the mutual TLS and policy suites after refactoring the fixture, including the three desktop engines. The initial web errata lookup failed. Direct retrieval of the RFC Editor bulk data supported a dated review of six RFCs. This evidence does not establish Rust TLS availability or the browser-facing negotiation. PQ-08 remains open pending delivery and custody approval and product provider qualification.
+
+## PQ-11 through PQ-14 · online read trial
+
+Local prototype only. [Usage and commands](experiments/managed-read/README.md) and [PQ-08 admission analysis](research/pq08-admission.md). The working assumption is a server-authorized read for one synthetic record. Profile selection remains open. The browser does not prove TLS negotiation.
+
+`sh experiments/managed-read/build.sh` passed native tests, frozen builds, native and WASM Clippy, pinned binding generation and strict TypeScript after specifying the compiler source root. The isolated lock has no registry checksums outside the existing two locks. Frozen cargo-deny passed with unused license allowances. `node experiments/managed-read/loopback.mjs` and `node experiments/managed-read/test.mjs` passed with local listener permission after sandbox EPERM. Observed X25519MLKEM768 in Node 24.22.0/OpenSSL 3.5.8 with mutual classical certificates. The native Rust test row and Node WASM client integrated over loopback. Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 ran policy scenarios with simulated transport. Scope, replay, rollback, invalid response, expiry, cancellation and authorization loss were covered within a session. No persistent replay or online service guarantee.
+
+The RC3 pinned archive verify-only check and records review --check still match. Frozen isolated core tests, Node interop and six queue tests passed. No credentials, real bank or cloud services were used.
+
+## PQ-02 through PQ-10 · 2026-12-23 local checkpoint
+
+Working tree based on 4b4f57a. No publication or approved profile. Local verification only. The previous enterprise report has been refreshed.
+
+* PQ-02/08. [Profile comparison](research/pq-profiles.md) covers TLS 1.3, CMS and HPKE with sources, admission checks and known errata gaps. RFC 10024 supersedes the earlier TLS draft. Prefer server-authorized online reads where current revocation is required. Offline object custody needs a separate decision. PQ-08 and BANK-48 await a reviewed authenticated delivery profile, authority and lifecycle policy, provider qualification on both targets and independent peer evidence. RSA fallback remains out of scope.
+* PQ-03. `node research/tls-probe.mjs` passed with local loopback access after sandbox EPERM. Two server-authenticated TLS 1.3 connections negotiated X25519MLKEM768, rejecting wrong host, missing trust, classical-only group and TLS 1.2. Classical certificate, synthetic data and one provider only.
+* PQ-07. `python3 research/cms-probe/check.py` passed on OpenSSL 4.1.0. [CMS evidence](research/cms-probe/README.md) includes one 73,728-byte round trip and four controlled rejections. Neither probe authenticates a bank user or qualifies Rust/WASM protocol support.
+* PQ-04. `python3 -B security/records_review.py` and `--check` passed, draft b0b5250c6a2106f929f19f70189a8b5540cc58e2a46bcfe7d629e770f38c9269. With the local wasm-pack cache accessible, `python3 -B scripts/reproduce_sdk.py --candidate dist/quantumshield-sdk-0.1.0-rc.3.tgz --expected-sha256 ea0946273ae1d22350a235e435706fb5b287b29e791c10977c18bcb69548b934` matched both builds and all eight members. The initial sandbox run could not use the helper cache. The separate CLI test needed the reviewed binary on PATH. `PATH="$PWD/target/verified-tools/wasm-bindgen-0.2.130:$PATH" python3 -B scripts/test_name_trial.py` passed both builds.
+* PQ-04/06. `cargo fmt --all --check`, isolated `cargo test --frozen -p quantumshield-core`, frozen workspace tests, all-target Clippy and Rustdoc passed with default and all features. Frozen WASM core and workspace builds and both WASM workspace Clippy configurations passed. `target/security-tools/bin/cargo-deny --frozen check` passed cached checks with existing duplicate cpufeatures and crypto-common warnings. `python3 -B security/verify_npm.py`, inventory, SBOM, CBOM and local attribution checks passed. Test-only sha2 0.11.3 adds block-buffer 0.12.2 to the lock. Native test pipe and Playwright exchanges now compare endpoint SHA-256 digests of ephemeral secrets. No protocol confirmation or memory erasure guarantee follows.
+* PQ-05/09. [Verified initialization](examples/verified-kem/README.md) passed strict TypeScript and page/worker tests in three engines. Added these commands to portable CI. Rebuilt stale attribution via `python3 -B security/review_bundle.py dist/quantumshield-sdk-0.1.0-rc.3.tgz` and refreshed `python3 -B scripts/audit_inventory.py`. Final draft SHA-256 399797f4b875d4c798540ffb731ee6df5ed598e73cf21e47c563af541dcd93b8, revision UNVERIFIED. The probes remain outside the package. External CI, current advisory refresh, physical devices, approved sandbox, independent audit and release approval remain open.
+* PQ-06/09/10. With PLAYWRIGHT_BROWSERS_PATH set to the absolute target/browsers path, `npm run build:vectors`, `npm run test:kem`, `npm run test:browsers`, `npm run test:package -- --browser --candidate-dir=dist`, `npm run test:lifecycle`, `npm run test:diagnostic` and `npm test` passed. Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 passed vectors, native and Node peer agreement, workers and isolated shared-input checks. Corrected the initial missing slash in the test URL. Shared buffers require caller synchronization throughout each copy. No concurrent mutation guarantee. Node 24.22.0 Web Crypto ML-KEM remains experimental.
+
+## PQ-01 · product priority, 2026-12-23
+
+[ADR 5](docs/decisions/0005-product.md) supersedes the previous ordering. PQ-02 is next. Banking qualification remains open. The earlier records report predates the architecture documentation update and must be regenerated before reuse. No runtime or release change.
+
+## FRONT-01 · frontend integration, 2026-12-23
+
+Owner-requested local deliverable. See the [usage guide](packages/frontend/README.md), [runnable handoff](packages/frontend/example.mjs) and [ADR 4](docs/decisions/0004-frontend.md). Build with `sh packages/frontend/build.sh`. Tested local archive SHA-256 ccba39e4de6e3d141421403ac0c043cdd749cd8de39fb32e7c12c54c7877e740. No publication or changes to the RC3 candidate or enterprise storage.
+
+`node packages/frontend/test.mjs` passed on Node 24.22.0, Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. Seven-file package allowlist, clean offline install, strict TypeScript, Vite, wrong key, malformed input, all five modified components, byte limits, Unicode, duplicate and missing slots, browser reload and bidirectional independent Node crypto API tests passed. TypeScript initially inherited a parent configuration and Firefox refused offline navigation. The test now isolates compiler options and fulfills the sole page locally, aborting other requests. The peer exercises a separate implementation path, without establishing independent provider assurance. `node enterprise/web/test.mjs`, `npm run test:package` and `python3 -B security/records_review.py --check` passed. The records report excludes this new package.
+
+Remaining frontend work for deployment depends on the consuming application. Define authenticated enrollment, key replacement, sender identity and replay controls, and decide recovery and multi-device policy before using real data. Dedicated framework and physical device checks, external review and release authorization remain outstanding. No claim of post-quantum protection for JWE. Use managed reads where decryption must depend on current server policy.
 
 ## BANK-01 · organization-managed record protection
 
 The owner selected [ADR 3](docs/decisions/0003-enterprise.md). Updated the roadmap, queue, architecture, threat model, AGENTS.md, six role profiles and the local goal template. The six work queue tests passed. The owner reactivated the external goal during this work. Its original text still points to ROADMAP.md and starts with the KEM. The management interface cannot edit the objective in place. The repository template has no scheduling effect.
+
+### BANK-40–46 · local demonstration and evidence index
+
+Local work on main after 4b4f57a. No commit, release, provider qualification or independent assessment. The internal demonstration is complete. Streaming, authenticated bank key transport and a signed action profile remain blocked under BANK-47–49.
+
+* BANK-40 · [Flow tests and assumptions](enterprise/FLOW.md). Frozen Rust synthetic tests, including restart, passed. SQLite recovery assumes a surviving provider and reliable external authority. The callback tests do not establish durable audit retention.
+* BANK-41 · [Offline qualification and commands](research/local-extensions/README.md). ML-KEM-768 passed 80 ACVP cases each in native and WASM and bidirectional peer checks. The isolated ML-DSA-65 probe used two APIs on the same OpenSSL provider. No integrated transport, signature or file profile. See BANK-47–49 for prerequisites.
+* BANK-42/43 · [Integration and demo script](enterprise/README.md). Run `sh enterprise/demo.sh` to open the panel. The automated `sh enterprise/demo.sh --test` passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 offline. The scenario uses a volatile serial Rust host and simulated policy. The interactive window was not manually assessed. No claims about real credential custody, hardware isolation or permanent revocation of previous copies.
+* BANK-44/46 · [Method](research/local-perf/README.md) and [results](research/local-perf/RESULTS.md). After the clean correctness checks, `python3 research/local-perf/run.py >target/local-perf.jsonl` measured four sizes from 64 bytes through 1 MiB. At 4096 bytes median encryption and decryption took 22.167 and 21.625 microseconds including synthetic wrapping and unwrapping. SQLite timings use a separate in-memory process.
+* BANK-44 · `cargo test --frozen -p quantumshield-core`, `npm run test:package` and `npm run test:lifecycle` passed with existing portable artifacts. RC3 clean install, eight-file allowlist, workers and Vite passed. No portable build inputs changed. `target/security-tools/bin/cargo-deny --manifest-path enterprise/records/Cargo.toml --config deny.toml --frozen check` passed using cached data with an unused Unicode-3.0 allowance warning. An initial unsupported --disable-fetch option was removed. Current advisories, errata, CI and third-party provenance require external verification.
+* BANK-45 · Final scoped clean copy via `python3 -B security/records_review.py` and `python3 -B security/records_review.py --check` matched SHA-256 a5f11cc4783aeee81be8e716c64f0df2b4214b47591526350cbe4061af0d247a. Includes inventory, offline npm verification, Rust formatting, frozen builds, Clippy, tests, Rustdoc, strict TypeScript, Node and three desktop engines including the panel. UNVERIFIED means working files without commit binding. Research and performance scripts are outside this report. Six queue tests passed. BANK-08/11, physical devices, messaging and release decisions remain open.
+
+### BANK-39 · local baseline, 2026-12-23
+
+Nine tests passed with `python3 -B security/test_records_review.py`. The first isolated enterprise check failed. With desktop browser access, `python3 -B security/records_review.py --revision 4b4f57a7fb14edc064176559010691c5e2a565dc` and the same command with `--check` passed (SHA-256 e0ee518fe533e8c30bc269a7967a3dba7eff22289e55171510092c9b412ebf63). SQLite 3.54.1, {'chromium': '161.0.8219.4', 'firefox': '162.0.1', 'webkit': '27.2'}. This covers scoped baseline files only, before local demo changes.
 
 ### BANK-38 · web reply cancellation
 

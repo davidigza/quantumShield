@@ -1,4 +1,4 @@
-import { createPublicKey, encapsulate, decapsulate, generateKeyPairSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createPublicKey, encapsulate, decapsulate, generateKeyPairSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -23,9 +23,61 @@ const vectors = readFileSync('test-vectors/ml-kem-768.txt','utf8').split('\n')
   });
 assert.equal(vectors.length,10);
 
+// Test-only equality checks. Hash on the endpoint that owns the raw result.
+function consumeSecret(bytes) {
+  try {
+    assert.equal(bytes.length, 32);
+    return createHash('sha256').update(bytes).digest();
+  } finally { bytes.fill(0); }
+}
+
+function digestPeer(peer) {
+  return {
+    publicKey: peer.publicKey,
+    open: async ct => consumeSecret(await peer.open(ct)),
+    async seal(pk) {
+      const [ct, secret] = await peer.seal(pk);
+      return [ct, consumeSecret(secret)];
+    }
+  };
+}
+
+for (const size of [31, 32]) {
+  const marker = Buffer.alloc(size, 1);
+  if (size === 31) assert.throws(() => consumeSecret(marker));
+  else assert.equal(consumeSecret(marker).length, 32);
+  assert(marker.every(value => value === 0));
+}
+
+// Exercise only public inputs under exclusive ownership. A snapshot is not a lock.
+async function sharedInputs(kem) {
+  function frame(bytes) {
+    const view = new Uint8Array(new SharedArrayBuffer(bytes.length + 2), 1, bytes.length);
+    view.set(bytes);
+    return view;
+  }
+  await kem.withKeyPair(async key => {
+    const pk = frame(key.publicKey());
+    const exchange = kem.withEncapsulation(pk, async ({ciphertext, sharedSecret}) => {
+      const ct = frame(ciphertext);
+      const opened = key.withDecapsulation(ct, async secret => {
+        await Promise.resolve();
+        if (secret.length !== 32 || !secret.every((v,i) => v === sharedSecret[i])) {
+          throw Error('Shared frame snapshot failed');
+        }
+      });
+      // Only mutate after the scoped call has taken its input copy.
+      ct.fill(0);
+      await opened;
+    });
+    pk.fill(0);
+    await exchange;
+  });
+}
+
 async function exchangeWithNative(peer) {
-  // Native sends a public key followed by a ciphertext. Only ephemeral test
-  // secrets travel through the local test driver, never through an HTTP endpoint.
+  // Native sends a public key followed by a ciphertext. The response carries
+  // the reverse ciphertext and two SHA-256 digests, never the secret bytes.
   const child = spawn('cargo',['run','--locked','--quiet','-p','quantumshield-core','--example','interop'],
     { stdio:['pipe','pipe','inherit'],timeout:60000 });
   const result = once(child,'close');
@@ -149,16 +201,17 @@ async function oneWay(sender, receiver) {
   }
 }
 
-async function exchange(peer) {
-  await exchangeWithNative(peer);
+async function exchange(peer, browser = false) {
+  await exchangeWithNative(browser ? peer : digestPeer(peer));
   for (const reference of [openSslPeer(), await webCryptoPeer()]) {
-    await oneWay(reference, peer);
-    await oneWay(peer, reference);
+    const other = browser ? digestPeer(reference) : reference;
+    await oneWay(other, peer);
+    await oneWay(peer, other);
   }
 }
 
-await exchangeWithNative(openSslPeer());
-await exchangeWithNative(await webCryptoPeer());
+await exchangeWithNative(digestPeer(openSslPeer()));
+await exchangeWithNative(digestPeer(await webCryptoPeer()));
 console.log('Native Rust with Node OpenSSL and Web Crypto bidirectional ML-KEM-768 OK');
 
 await assert.rejects(initializeKem(new Uint8Array([0,1,2])), WebAssembly.CompileError);
@@ -190,6 +243,8 @@ const [kem] = await Promise.all([initializeKem(wasm), initializeKem(wasm)]);
 }
 check(kem,vectors);
 await lifecycle(kem);
+await sharedInputs(kem);
+console.log('Node synchronized shared inputs OK');
 const pk = await kem.withKeyPair(async key => {
   await exchange({
     publicKey: () => key.publicKey(),
@@ -222,6 +277,19 @@ async function browserTest(engine,url) {
   const browser = await engine.launchPersistentContext('',options);
   try {
     // A separate page avoids inherited high-water marks from interop or vector tests.
+    const shared = await browser.newPage();
+    try {
+      await shared.goto(new URL('/shared', url).href);
+      const available = await shared.evaluate(async source => {
+        if (!crossOriginIsolated || typeof SharedArrayBuffer !== 'function') return false;
+        const {initializeKem} = await import('/index.js');
+        const {sharedInputs} = await import(source);
+        await sharedInputs(await initializeKem());
+        return true;
+      }, 'data:text/javascript;base64,' + Buffer.from('export ' + sharedInputs.toString()).toString('base64'));
+      if (engine === chromium || engine === firefox) assert(available);
+      console.log(engine.name(), 'synchronized shared inputs', available ? 'OK' : 'unsupported');
+    } finally { await shared.close(); }
     const isolated = await browser.newPage();
     await isolated.goto(url);
     const sizes = await isolated.evaluate(async () => {
@@ -291,16 +359,22 @@ async function browserTest(engine,url) {
         publicKey: () => page.evaluate(() => [...key.publicKey()]),
         async open(ct) {
           const bytes = await page.evaluate(c =>
-            key.withDecapsulation(Uint8Array.from(c), secret => [...secret]), [...ct]);
+            key.withDecapsulation(Uint8Array.from(c), async secret => {
+              if (secret.length !== 32) throw Error('Unexpected shared secret length');
+              return [...new Uint8Array(await crypto.subtle.digest('SHA-256', secret))];
+            }), [...ct]);
           try { return Uint8Array.from(bytes); } finally { bytes.fill(0); }
         },
         async seal(pk) {
           const [ciphertext, bytes] = await page.evaluate(p =>
-            kem.withEncapsulation(Uint8Array.from(p), result =>
-              [[...result.ciphertext], [...result.sharedSecret]]), [...pk]);
+            kem.withEncapsulation(Uint8Array.from(p), async result => {
+              if (result.sharedSecret.length !== 32) throw Error('Unexpected shared secret length');
+              const digest = await crypto.subtle.digest('SHA-256', result.sharedSecret);
+              return [[...result.ciphertext], [...new Uint8Array(digest)]];
+            }), [...pk]);
           try { return [ciphertext, Uint8Array.from(bytes)]; } finally { bytes.fill(0); }
         }
-      });
+      }, true);
     } finally {
       await page.evaluate(() => key.dispose());
     }
@@ -316,6 +390,14 @@ if (process.argv.includes('--browsers')) {
   for (const file of ['quantumshield_acvp.js','quantumshield_acvp_bg.wasm'])
     files.set('/'+file,readFileSync('target/acvp-web/'+file));
   const server = createServer((req,res) => {
+    if (req.url === '/shared') {
+      res.writeHead(200, {
+        'Content-Type':'text/html',
+        'Cross-Origin-Opener-Policy':'same-origin',
+        'Cross-Origin-Embedder-Policy':'require-corp'
+      });
+      return res.end(files.get('/'));
+    }
     if (!files.has(req.url)) return res.writeHead(404).end();
     const mime = req.url === '/' ? 'text/html' : req.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript';
     res.setHeader('Content-Type',mime);

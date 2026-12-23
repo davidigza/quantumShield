@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target":"ES2022", "module":"ESNext", "moduleResolution":"bundler",
+    "lib":["ESNext","DOM"], "strict":true, "noUncheckedIndexedAccess":true,
+    "exactOptionalPropertyTypes":true, "declaration":true, "noEmitOnError":true,
+    "rootDir":"src", "outDir":"dist"
+  },
+  "files":["src/client.ts","src/cents.ts"]
+}

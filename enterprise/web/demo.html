@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>QuantumShield · Record lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#12283e;font:16px system-ui}
+main{max-width:1020px;margin:auto;padding:4vw 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+strong{font-size:20px;letter-spacing:-.7px}strong:before{content:'◈';color:#08846d;margin-right:8px}
+small,h2{font:bold 12px system-ui;letter-spacing:1.3px;text-transform:uppercase}small{color:#087564}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-1.6px;margin:36px 0 6px}p{margin:6px 0 22px;color:#496175;line-height:1.5}
+section,fieldset{min-width:0;border:0;background:white;border-radius:16px;padding:22px;margin:0}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}h2{margin:0 0 13px}
+button{color:#16304a;background:#edf3f7;border:1px solid #d5e0e8;border-radius:8px;padding:11px 14px;font:600 14px system-ui;cursor:pointer;margin:0 4px 6px 0}
+button:hover{border-color:#087764}button:disabled{opacity:.55;cursor:default}
+.primary{background:#087764;color:white;border-color:#087764}
+article{background:#112c44;color:white;padding:22px;border-radius:16px;margin-bottom:16px}
+output{display:block;color:#78e4c4;font:18px monospace;overflow-wrap:anywhere;margin-top:12px}
+hr{border:0;border-top:1px solid #e4ecf1;margin:18px 0}ol{list-style:none;padding:0;margin:0;max-height:300px;overflow:auto}
+li{font:14px monospace;padding:10px 0;border-bottom:1px solid #edf3f7}li:first-child{color:#087764;font-weight:bold}
+@media(max-width:740px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><strong>QuantumShield</strong><small>● Offline · Synthetic lab</small></header>
+<h1>Record protection</h1>
+<p>One fictional balance in cents. Rust encrypts four bytes in memory. Identities and key service are simulated.</p>
+<article><div class="row"><b>Account 02</b><span id="state">Owner · Online</span></div>
+<output id="result" aria-live="polite">Start with Save balance</output></article>
+<div class="grid">
+<fieldset><h2>01 &nbsp; Record</h2>
+<button class="primary" id="save">Save balance</button><button id="read">Read</button><button id="inspect">Inspect ciphertext</button>
+<button id="rotate">Rotate key</button><button id="tamper">Tamper with copy</button>
+<hr><h2>02 &nbsp; Access &amp; provider</h2>
+<button id="guest">Guest</button><button id="owner">Owner</button><button id="revoke">Revoke owner</button><br>
+<button id="offline">Take offline</button><button id="online">Restore service</button>
+<hr><h2>03 &nbsp; Recovery</h2>
+<button id="lost">Save &amp; lose reply</button><button id="receipt" disabled>Check receipt</button>
+</fieldset>
+<section><div class="row"><h2>Session activity</h2><button id="reset">Reset</button></div>
+<ol id="events" aria-live="polite"></ol></section>
+</div><p>Each save proposes another 100 cents. Inspection shows the first 16 encrypted bytes. Reset discards the entire scenario.</p>
+</main></html>

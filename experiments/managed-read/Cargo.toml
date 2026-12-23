@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "qs-managed-read-trial"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+quantumshield-records = { path = "../../enterprise/records", features = ["synthetic"] }

@@ -9,5 +9,5 @@
     "exactOptionalPropertyTypes": true,
     "noEmit": true
   },
-  "include": ["client.ts", "contract.ts"]
+  "include": ["client.ts", "contract.ts", "demo.ts"]
 }

@@ -2,6 +2,16 @@
 
 Use synthetic data only. This Rust library encrypts individual binary records under bank-controlled policy. The [TypeScript client](web/README.md) calls a trusted backend. The existing ML-KEM SDK remains separate. These records have no post-quantum transport, independent audit, real bank adapter or production approval.
 
+## Private offline walkthrough
+
+From the repository root run `sh enterprise/demo.sh` with the cached Rust dependencies, root npm tools and matching Playwright Chromium installed in target/browsers. Close the window to end the session. Use `sh enterprise/demo.sh --test` for the automated Chromium, Firefox and WebKit sequence. Playwright opens the page offline and binds a private serial test pipe to the Rust process. No HTTP listener or real credentials are involved.
+
+1. Save a synthetic balance, read 100 cents and inspect the ciphertext prefix at revision 1. Tamper with a copy while online as owner. Expect Denied and an unchanged original.
+2. Rotate the key and inspect version 2. Read the same balance. Save with a lost reply. Expect Indeterminate. Check the receipt for revision 3 without resubmitting. Read 200 cents.
+3. Switch to guest and try reading. Restore owner, take the provider offline and try again. Both reads must be denied. Restore service and verify the balance. Revoke the owner and verify read and write denial. Reset and verify the old record is gone.
+
+The controller can simulate access changes and discard the scenario. It does not authenticate a user. This serial in-memory example retains up to 64 receipts, shows only four-byte synthetic values and cannot recover after process exit. Session activity is transient UI feedback, never an audit log. Closing or revoking cannot retract earlier disclosures. See [flow coverage](FLOW.md) for separate SQLite and restart tests.
+
 ## Native integration
 
 The host implements [KeyProvider](records/src/lib.rs) for its own authenticated backend. The implementation owns a workload identity or credential supplier and resolves a logical KeyRef to a specific authorized key. No credentials enter an Envelope. Pass the adapter by reference. For a minimal runnable example see [the smoke test](records/tests/basic.rs). The synchronous interface belongs on a bounded backend worker with provider deadlines. Do not block a UI thread.
