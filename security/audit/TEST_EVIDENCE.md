@@ -2,6 +2,10 @@
 
 ## RC3 verification
 
+All six [hosted jobs for 45daaaa](https://github.com/davidigza/quantumShield/actions/runs/50645652818) passed including the schema 3 and cryptographic inventory checks. Although the commit subject mentions RC4, the package metadata and verified archive still identify RC3. Running `python3 -B scripts/audit_inventory.py --revision 45daaaa50778daef3ecb9855e0c96821ed7eefb4` locally matched 85 selected sources, eight package members, both SBOMs and the attribution report. The saved schema 3 inventory has SHA-256 `bea11cfcf6847e0a49db742b788f444ae1a012a982a6e56e5264b762631bf396`. The native FacePilot experiment is outside the SDK review.
+
+### Original RC3 build
+
 Private SDK 0.1.0-rc.3 matches revision `0fb7c7116d7fa60e5c8d0d863b5caa637df08584`. All six [hosted jobs](https://github.com/davidigza/quantumShield/actions/runs/50641848317) passed for that push to main. Native targets covered Windows, macOS and Ubuntu x64 and ARM64. Dependencies passed. The [Linux web job](https://github.com/davidigza/quantumShield/actions/runs/50641848317/job/156263576894) verified the full archive digest against the reviewed macOS build, both clean builds, the binding generator and source revision. Package, browser, worker, lifecycle, demo and inventory checks also passed. The later local cryptographic inventory and vault proposals are outside this run.
 
 The revision-specific inventory below was generated locally using that commit in an isolated directory and the existing candidate files. The check matched 83 source files against Git, eight package members, the archive and both component lists. Regenerating the diagnostic ZIP and attribution report from that revision produced the same hashes as the local originals. This inventory is unsigned. Use the reviewed revision when reproducing it. A working-tree draft may have a different file list and a null revision.
@@ -28,7 +32,7 @@ The private report above matches the RC3 archive. All 30 registry inputs (22 nor
 
 Each registry input has LICENSE-APACHE and LICENSE-MIT. The 63 files also include COPYRIGHT for rand_core 0.10.1, LICENSE for typenum 1.20.1 and LICENSE-UNICODE for unicode-ident 1.0.27. Retain all three additional files for review. The inventory describes build inputs. Linkage, generated bindings, toolchain contributions, license choices and distribution obligations still require review.
 
-The [schema 3 inventory check](README.md#private-digest-inventory) was added locally after the hosted run. The revision-specific inventory above retains schema 2.
+The [schema 3 inventory check](README.md#private-digest-inventory) was added locally after the original hosted run. Only the original 0fb7c71 inventory above retains schema 2.
 
 ## RC2 · 2026-12-20
 

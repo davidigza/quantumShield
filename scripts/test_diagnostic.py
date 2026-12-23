@@ -20,6 +20,31 @@ class Staging(unittest.TestCase):
         self.assets = {"sdk/wasm/test.wasm": b"bytes", "index.html": b"test"}
         self.tree = self.root / "diagnostic"
 
+    def test_read_only_staging(self):
+        def check():
+            return write_bundle(self.root, self.assets, check=True)
+
+        with self.assertRaisesRegex(ValueError, "Missing staged"):
+            check()
+        self.assertEqual(list(self.root.iterdir()), [])
+        output, digest = write_bundle(self.root, self.assets)
+        self.assertEqual(check(), (output, digest))
+        saved = self.root / "backup"
+        output.rename(saved)
+        with self.assertRaisesRegex(ValueError, "Missing staged"):
+            check()
+        self.assertFalse(output.exists())
+        saved.rename(output)
+        self.tree.rename(saved)
+        with self.assertRaisesRegex(ValueError, "Missing staged"):
+            check()
+        self.assertFalse(self.tree.exists())
+        saved.rename(self.tree)
+        output.write_bytes(b"stale")
+        with self.assertRaisesRegex(ValueError, "Conflicting"):
+            check()
+        self.assertEqual(output.read_bytes(), b"stale")
+
     def test_repeat_and_exact_members(self):
         output, digest = write_bundle(self.root, self.assets)
         self.assertEqual(sha256(output.read_bytes()).hexdigest(), digest)

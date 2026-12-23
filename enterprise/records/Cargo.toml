@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "quantumshield-records"
+version = "0.1.0-experimental.1"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc", "zeroize"] }
+aes = { version = "=0.8.4", features = ["zeroize"] }
+getrandom = "=0.4.4"
+zeroize = "=1.9.2"
+
+[features]
+synthetic = []
+
+[[test]]
+name = "basic"
+required-features = ["synthetic"]
+
+[[test]]
+name = "policy"
+required-features = ["synthetic"]
+
+[[example]]
+name = "test_host"
+required-features = ["synthetic"]
+
+[[test]]
+name = "transaction"
+required-features = ["synthetic"]
+
+[[test]]
+name = "restart"
+required-features = ["synthetic"]
+harness = false

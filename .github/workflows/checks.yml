@@ -81,6 +81,7 @@ jobs:
       - run: npm run build
       - run: python3 -B scripts/test_reproduce_sdk.py
       - run: python3 -B scripts/test_diagnostic.py
+      - run: python3 -B scripts/test_replay.py
       - run: python3 -B scripts/test_audit_inventory.py
       - name: Package the private SDK
         run: |
@@ -103,6 +104,7 @@ jobs:
           python3 -B scripts/bindgen_release.py x86_64-unknown-linux-musl "$RUNNER_TEMP/bindgen.tar.gz" \
             --report target/sdk-reproducibility.json
       - run: python3 -B scripts/diagnostic.py "$SDK_ARCHIVE"
+      - run: python3 -B scripts/diagnostic.py "$SDK_ARCHIVE" --check
       - run: python3 -B security/review_bundle.py "$SDK_ARCHIVE"
       - run: python3 -B security/test_review_bundle.py
       - run: npm run test:diagnostic

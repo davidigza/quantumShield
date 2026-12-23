@@ -1,4 +1,192 @@
-# Engineering status · 2026-12-20
+# Engineering status · 2026-12-22
+
+
+## BANK-01 · organization-managed record protection
+
+The owner selected [ADR 3](docs/decisions/0003-enterprise.md). Updated the roadmap, queue, architecture, threat model, AGENTS.md, six role profiles and the local goal template. The six work queue tests passed. The owner reactivated the external goal during this work. Its original text still points to ROADMAP.md and starts with the KEM. The management interface cannot edit the objective in place. The repository template has no scheduling effect.
+
+### BANK-38 · web reply cancellation
+
+Reproduced an expired read escaping synchronous reply inspection in `node enterprise/web/test.mjs`. An intermediate fix still returned success when expiry was queued during decoding. The client now keeps cancellation active through the handoff microtask, rechecks before settlement and clears discarded read copies. Strict TypeScript and all sixteen immediate and queued deadline and disposal cases passed across the four actions. The tests verify cancellation, one submission, no result data on failure and cleared borrowed write buffers. The synthetic Rust bridge also committed revision seven while the submitting client closed during acknowledgement. A second client recovered the receipt without replay in Node, Chromium, Firefox and WebKit.
+
+The clean-copy `python3 -B security/records_review.py` run passed. Its `--check` matched local draft SHA-256 `87d15189a0fc273c24bfb19bc27c5274fedf2a332ebd9d3a11d2963a0d0f5a3b`. Revision remains UNVERIFIED. Local cancellation cannot undo commits, erase transport copies or revoke data already delivered. Physical devices remain deferred. BANK-08 needs an approved provider, sandbox, identity and custody policy. BANK-11 still requires independent assessment.
+
+### BANK-37 · bank-issued workload sessions
+
+Added optional kms::Leased and ClientLease to the private native adapter. A bank callback supplies one authenticated client per operation. The adapter checks current authority before dispatch and after successful responses. Offline tests exercised stale generations, acquisition outage, renewal while retaining the record key, independent user revocation, provider failure and replacement during both operations. Counters confirmed no redispatch and release of acquired handles. The bank still enforces expiry at dispatch, account and service pinning, credential protection, transport retry policy and final authorization. Discarding a response cannot undo service effects.
+
+Nine tests passed with `cargo test --frozen --test kms` and two examples with `cargo test --frozen --doc` in enterprise/records. All-feature all-target Clippy passed with warnings denied. The clean-copy `python3 -B security/records_review.py` run passed including Node, Chromium, Firefox and WebKit. Its `--check` matched local draft SHA-256 `e8c425e944955c23b953c1d8480229a75bbfa0057940f2ac27fae80999e09869`. Revision remains UNVERIFIED. BANK-08 needs an approved provider, sandbox, identity and custody policy for real renewal evidence. BANK-11 still requires independent assessment.
+
+### BANK-36 · bounded database reads
+
+Reproduced eight unexpected permit acquisitions for four malformed inputs across both transactional read paths with `cargo test --frozen --features synthetic --test transaction malformed_reads_stop_before_permit_acquisition` in enterprise/records. The same test now records zero permit acquisitions, key calls or deliveries. The new Envelope::from_columns checks the lengths of all three borrowed fields before allocating vectors. The SQLite tests use it for reads, rotation and recovery. The host still owns initial request authorization and driver allocation limits. Valid lengths do not authenticate a record.
+
+Thirteen focused tests and standalone restart passed with `cargo test --frozen --features synthetic --test guard --test transaction --test journal --test restart`. All-target all-feature Clippy passed with warnings denied. The clean-copy `python3 -B security/records_review.py` run passed including Node, Chromium, Firefox and WebKit. Its `--check` matched draft SHA-256 `71bfaf3c90555179e70341db03a9bce3557cf89469133f9c1a7ab65ffdc37d59`. The revision remains UNVERIFIED. Next external steps are provider and sandbox approval under BANK-08 and independent assessment under BANK-11.
+
+### BANK-35 · shared operation uniqueness
+
+The SQLite test host now stores a single record image and a shared receipt table keyed by operation ID. A write ID reused for rotation and a rotation ID reused for a write both returned Conflict with identical before and after snapshots. Lookups filter by principal and operation kind. At the correct revision, the former key generation could not overwrite the rotated row. A fresh write with the new generation succeeded. A backup retained the complete history and both types of receipt. This supersedes the separate-table limitation in BANK-34 for the synthetic fixture only.
+
+From enterprise/records, `cargo test --frozen --features synthetic --test receipt --test journal --test restart` passed five tests and the standalone restart check. All-feature all-target Clippy passed with warnings denied. The clean-copy `python3 -B security/records_review.py` run passed including Node, Chromium, Firefox and WebKit. Its `--check` matched local draft SHA-256 `b7a815fe426c7614745178bd571b102388d321771c3df566414e60e921fdb37e`. Revision remains UNVERIFIED. The test assumes one record, static authorization, retained receipts and intact external authority. BANK-08 needs an approved provider, sandbox, identity and custody policy. BANK-11 requires independent review.
+
+### BANK-34 · native rotation reconciliation
+
+The private Rust API now accepts a session-bound RotationJournal through TrackedRotation. Confirmation checks the original operation and complete source and destination contexts. A probe that panics on source access or mutation confirmed a successful lookup without either callback and rejected mismatches, including a different original key version leading to the same target. SQLite recovery now uses this interface after writer exit. The host still owns authorization, exact source comparison, durable intent and operation uniqueness across ordinary writes and rotations. The isolated SQLite tables do not establish that last property.
+
+Five tests passed with `cargo test --frozen --features synthetic --test receipt --test journal` in enterprise/records. All-target all-feature Clippy passed with warnings denied. The clean-copy `python3 -B security/records_review.py` run passed including Node, Chromium, Firefox and WebKit. Its `--check` matched local draft SHA-256 `9c596024b9abc121977d7792a0f0c8e96f787667be1b4a24d8ba426637fc8c9f`, superseding BANK-33. The revision is UNVERIFIED. BANK-08 and BANK-11 still require external inputs.
+
+### BANK-33 · SQLite rotation and receipt recovery
+
+All three journal tests passed with `cargo test --frozen --features synthetic --test journal` in enterprise/records. Clippy passed for all targets and features with warnings denied. The synthetic Rust host retained both providers and the trusted source. A separate SQLite process rejected a same-context substitution at commit and a new preparation rejected the divergent row. Exits between statements and just before commit preserved the old bytes without a receipt. After commit with lost acknowledgement, a fresh connection recovered the new revision and key version for the authorized principal. The new provider opened the original data. The old context failed.
+
+`python3 -B security/records_review.py` passed from a clean copy including Node, Chromium, Firefox and WebKit. Its `--check` matched local draft SHA-256 `d34b53830402ede5f215cfdd737450d2e6d7587475a7d4000a23b07810f606e7`, superseding BANK-32. The revision remains UNVERIFIED. This single-record simulation cannot establish bank durability, live revocation or independent audit results. Next, BANK-08 needs an approved provider, sandbox, identity and custody policy. BANK-11 requires external assessment.
+
+### BANK-32 · migration source identity
+
+Reproduced acceptance of an alternate encrypted source sharing the committed context in `cargo test --frozen --features synthetic --test transaction rotation_rejects_an_alternate_source`. Changed the private transaction API to require a session-bound RotationStore. Preparation compares the bounded supplied envelope with the host's independently trusted source before using either provider. The single-use Rotation passes that exact snapshot to the commit callback. Host implementations must compare it and reauthorize atomically. The lower-level prepare_rotation still requires the caller to enforce those guarantees.
+
+Seventeen focused transaction, policy and KMS tests passed. The regression observed zero provider calls for wrong context, malformed envelope, revoked authority and alternate source. The mutex store rejected replacement after preparation even at the same revision. An independent database adapter still requires validation. A fresh `python3 -B security/records_review.py` run passed, including 26 synthetic-enabled tests, standalone restart and all three desktop engines. `--check` matched local draft SHA-256 `28f89fa0bd758eb62f68885d2dec4be23db55c9e01fef1241e7dc332c10712c5`. This supersedes BANK-31 evidence. No commit or independent assessment.
+
+### BANK-30 and BANK-31 · backup reconciliation and committed reads
+
+Ran `cargo test --frozen --features synthetic --test journal --test restart` and the transaction test target from enterprise/records. SQLite backups were rejected for stale revisions, missing historical receipts, divergent encrypted contents with identical revision and receipts, and restoration across deletion. The control showed the alternate branch could independently authenticate. A current intact backup opened correctly. Retirement blocked recreation. The fixture retains an exact trusted image in Rust memory and assumes that authority survives the restore.
+
+Added `read_committed` and used it in the synthetic web host. Mismatched nonces, protected keys, ciphertext and alternate valid candidates failed before provider access. A changed reference after authentication suppressed delivery. Matching independently copied bytes succeeded. Existing `read_current` compares context only. The bank must independently protect the winning encrypted bytes and authorize both checks.
+
+A fresh `python3 -B security/records_review.py` run passed, including 25 synthetic-enabled tests, the separate restart target, Node, Chromium, Firefox and WebKit. `--check` matched local draft SHA-256 `066020a183bf09c4dd6a67646de54c061f900d9664953fe2a1341c02ce3a830f`. This replaces the BANK-29 report. No verified revision or external assessment.
+
+### BANK-29 · stalled web transport
+
+Reproduced a pending write and uncleared borrowed copy after disposal when the transport never settled. Added per-request cancellation and a configurable 30-second default timeout. The local client settles even when the transport ignores cancellation. The bank must stop using borrowed bytes on abort and manage downstream timeouts and copies. Browser suspension or blocked execution can delay the timer. Remote commits remain possible after cancellation.
+
+Passed strict TypeScript and `node --unhandled-rejections=strict enterprise/web/test.mjs` for all four actions, invalid deadlines, late success and rejection, disposal, cleanup and subsequent receipt access. A fresh `python3 -B security/records_review.py` run passed. Node and three desktop browsers withheld the reply to a single tracked write, observed cancellation and cleared temporary bytes, then recovered revision six from the synthetic Rust host. `--check` matched local draft SHA-256 `a70a0b29c266921f3ff193f68c1279d23587db9c63e4860834df01908d06db54`. This supersedes the BANK-28 report. The revision remains unverified.
+
+### BANK-28 · enterprise assessment rehearsal
+
+Prepared the [private brief](security/audit/RECORDS.md) after internal review of custody, revocation, storage recovery and transport boundaries. Ran `python3 -B security/records_review.py` with local browser process access. The first run passed the checks but macOS rejected cleanup of a Firefox Downloads directory. The old report was rejected as stale. Moved browser home outside the disposable stage and deferred report replacement until source cleanup succeeds. Recovered temporary source and build space. Empty protected directories remain under target/tmpk90p_y3x. The second stage was removed successfully.
+
+The fresh copy verified 20 cached npm archives, 956 installed files, six executable links and the pinned Rust inventory. Five inventory tests and seven review regressions passed, including stale, modified, linked and unlisted inputs and cleanup failure. The Rust suite, standalone restart test, TypeScript, Node, Chromium, Firefox and WebKit passed. `python3 -B security/records_review.py --check` matched the local report covering 48 files, SHA-256 `33e51fddff4e9be6898d57d8ecbb230bcf0adaeff5dda54c6b26e8b531aa4fe9`.
+
+UNVERIFIED draft with null revision. No commit, upload, hosted CI run or external assessment. Commit comparison tested with fixtures only. A reviewed revision and separate authorization are required for external handoff. BANK-08 and BANK-11 remain open.
+
+### BANK-27 · native application restart
+
+Passed `cargo test --frozen --features synthetic --test restart --test journal` from enterprise/records. The standalone restart test ran six separate Rust application processes against a shared SQLite fixture. After a lost commit acknowledgement, a new process resolved the receipt and decrypted the record through a pinned pipe client. Revocation and service disconnection failed closed. A new authorized process succeeded after service restoration. Replacing the wrapping key under the same logical ID failed authentication. Each application issued one provider request. The original wrapping key stayed in the parent and was never persisted. Actual provider restoration, authority renewal and real workload authentication remain unverified.
+
+The new synthetic-only test target changed only the manifest hash in the inventory. Reviewed the diff and verified digest `e227c99f406f158c1d62463a39a49198a957b9cdc8c559e41f0759450d9fc543`. Five inventory tests passed. Offline cargo-deny reported success with the unused Unicode-3.0 allowance warning. `sh enterprise/check.sh` passed eight default tests, 23 synthetic-enabled tests plus the standalone restart target, documentation tests, formatting, Clippy, TypeScript, Node and three desktop browsers.
+
+### BANK-26 · SQLite process recovery
+
+Passed `cargo test --frozen --features synthetic --test journal` from enterprise/records with Python 3.15.2 and SQLite 3.54.1. Independent processes exited between the record and receipt writes, after both statements before commit, and after commit before acknowledgement. New connections observed the previous record and no new receipt in both uncommitted cases. The committed receipt was visible to its synthetic principal alone. A duplicate operation with a valid revision rolled back the attempted replacement. Two writers synchronized before their transactions and exactly one committed. Rust authenticated readback against the winning payload and checked historical receipt retention.
+
+Verified the unchanged dependency inventory, formatting, Clippy with warnings denied in both configurations, eight default tests and 23 with synthetic enabled, plus a documentation test per configuration. Only the storage peer restarted. The Rust key provider remained live. No evidence of power-loss safety, real identity validation or bank database behavior. The native test is discovered by the existing enterprise check. Web and portable SDK inputs were unchanged.
+
+### BANK-25 · operation receipts
+
+Passed `cargo test --frozen --test receipt` in enterprise/records, strict TypeScript and `node enterprise/web/test.mjs`. Native lookup rejected operation, tenant, record, purpose and revision mismatches. Missing evidence, denial and outages triggered no additional writes. TypeScript checked correlation, input validation, cleanup, busy sessions, disposal and read-only requests.
+
+`sh enterprise/check.sh` passed inventory, Clippy, eight default and 22 synthetic-enabled Rust tests, a documentation test per configuration, Node and the three desktop engines. Re-ran the expanded bridge with `PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers" node enterprise/web/bridge.mjs`. A dropped tracked reply was resolved to revision three after revision four committed. Duplicate IDs conflicted, a losing operation remained indeterminate and cross-record lookup was denied. An untracked lost reply still produced a single submission and revision five. The fixture models one identity with volatile storage. Real journal durability, access control, retention, recovery and provider integration remain bank responsibilities.
+
+### BANK-24 · cross-implementation record binding
+
+Passed `cargo test --frozen --features synthetic --lib` in enterprise/records. Rust and Node/OpenSSL exchanged text, one-byte and 1,048,576-byte binary records. The binary cases use independently encoded asymmetric identifier bytes and high-bit 32-bit and 64-bit context fields. For each direction and size, both wrapped keys authenticated and yielded identical key bytes. The original content opened and substituting the other wrapping failed. Each case used a fresh synthetic wrapping key over a local pipe. These are interoperability tests of the private profile only.
+
+`sh enterprise/check.sh` passed inventory, formatting, Clippy, seven default and 21 synthetic-enabled Rust tests, one documentation test per configuration, TypeScript, Node and the three desktop browser engines. Cargo repeated the macOS SDK discovery warning for the cached transaction test. The browser bridge remains a separate four-byte synthetic fixture. No live provider or external assessment was involved.
+
+### BANK-23 · current-record delivery
+
+On 2026-12-22, `cargo test --frozen --features synthetic --test transaction` in enterprise/records passed four tests. The new read regression rejected stale state before key access, changed revisions, record identities and key generations during unwrap, revoked and unavailable authority, and altered ciphertext. A mutex model verified the permit was released during provider work and held through successful delivery. Actual consistency depends on the bank's permit implementation and downstream response handling.
+
+`sh enterprise/check.sh` passed inventory, formatting, Clippy, seven default and twenty synthetic-enabled Rust tests, a documentation test in both configurations, TypeScript, Node, Chromium, Firefox and WebKit. The synthetic host now releases its initial store borrow before calling the provider. The macOS toolchain emitted an xcrun cache and filesystem event warning during SDK discovery. No test failed. BANK-08 and BANK-11 still require external evidence.
+
+### BANK-22 · revocation while recording a key operation
+
+Reproduced a successful read after the synthetic observer revoked the session during acknowledgement. Before the fix, `cargo test --frozen --test kms revocation_during_observation` in enterprise/records returned Ok instead of Denied. Guarded now checks authorization again after successful observation and before returning a successful provider result. The event describes the provider operation only. The bank must still authorize final plaintext delivery and atomic commit.
+
+Six KMS tests passed after the change. The integrated Pinned, Guarded and Change test preserved the original record when revoked during old-key unwrap, new-key wrap or before commit. An authorized session completed migration and decrypted the new record. Used a single-slot service double per generation and volatile storage. No live credential, database or provider was tested.
+
+`sh enterprise/check.sh` passed with local browser process access. Seven default integration tests and 19 with synthetic enabled passed, plus a documentation test per configuration. Inventory verification, Clippy, TypeScript, Node, Chromium, Firefox and WebKit passed. Browser checks use the separate synthetic bridge.
+
+### BANK-21 · bank-supplied key service client
+
+Added an optional [pinned KMS adapter](enterprise/records/src/kms.rs) with a compiled example composing it with Guarded. Four offline tests passed with `cargo test --frozen --test kms` in enterprise/records. Verified exact binding, tenant and logical key checks before dispatch, resource and length checks on both paths, explicit denial and outage without adapter retries. The single-slot test double exercises the contract only. It cannot establish authenticated wrapping by a service, identity renewal, audit delivery or hardware isolation.
+
+`sh enterprise/check.sh` passed with local browser process access. The inventory digest was unchanged. Five default integration tests and 17 with synthetic enabled passed, plus one documentation test per configuration. Node and three desktop browser engines exercised the existing synthetic bridge separately. BANK-08 remains open for a selected service, custody approval, authenticated client and sandbox tests. For this adapter require the service to confirm the immutable resource on both paths.
+
+### BANK-20 · isolated dependency inventory
+
+`python3 -B security/records_inventory.py` verified 852 installed files against 21 locked crates.io archives. All 21 package identities and checksums also matched the root lockfile. Repeated reports matched SHA-256 `05c025f38c783ef3257bc50301424dd0bab595224c590503bf8ba03d4d35ca15`. Five tests passed with `python3 -B security/test_records_inventory.py`, including a one-byte mutation in a temporary dependency copy. Shared inventory tests for extracted files and missing or modified archives passed. The local offline cargo-deny check passed with a warning for the unused Unicode-3.0 allowance. Cached advisories provide point-in-time evidence only.
+
+`sh enterprise/check.sh` verified the baseline before compilation and passed through Node and all three desktop engines with local browser process access. The workflow now checks the same inventory after fetching dependencies. Hosted execution remains unverified for local changes.
+
+### BANK-19 · native conditional preparation
+
+Passed `cargo test --frozen --features synthetic --test transaction` in enterprise/records and `sh enterprise/check.sh` from the root with browser process access. Thirteen Rust tests passed with synthetic enabled, including the default test. Four incompatible requests produced zero provider and store calls. After two successful preparations against the same snapshot, the second commit failed with Conflict. The Rust host now exercises the shared interface in Node and three desktop browser engines. The host still owns authorization, trusted state and durable atomicity. BANK-08 requires a selected and approved provider sandbox.
+
+### BANK-18 · stale edits across clients
+
+Passed `sh enterprise/check.sh` including strict TypeScript and synthetic Rust bridge runs in Node, Chromium, Firefox and WebKit. Two clients read revision one. After the first replaced it, the second received Conflict for stale, duplicate creation and future preconditions. Readback preserved revision two and its data. A lost acknowledgement on the next write still resulted in a single submission and revision three. Checked full-width decimal values and malformed revisions in Node. This models two clients of one in-memory host.
+
+### BANK-17 · uncertain writes
+
+Passed strict TypeScript, `node enterprise/web/test.mjs` and `sh enterprise/check.sh` with local browser process access. After the Rust example accepted a write, the bridge suppressed its acknowledgement. Node, Chromium, Firefox and WebKit each observed Indeterminate, one submission and the updated record on readback. Node also exercised malformed responses, explicit conflicts and aborts, disposal and temporary buffer cleanup. The host still owns reconciliation, session binding and stale-edit protection.
+
+### BANK-16 · host transactions
+
+Passed `sh enterprise/check.sh` with local browser process access. Twelve synthetic-feature Rust tests passed including the default test. Two threads competed to rotate and replace the same record. Exactly one succeeded and its contents authenticated. Verified denial after preparation, stale identity, abort, revision overflow and lost acknowledgement with one commit attempt. Node and three desktop browser engines used the transactional Rust example. Volatile models cannot establish database durability or cross-process isolation.
+
+### Native records, policy and web evidence
+
+BANK-02, BANK-03, BANK-05, BANK-07, BANK-12, BANK-13 and BANK-15. Ran `sh enterprise/check.sh` with preinstalled dependencies. Xcode and physical devices were unnecessary. Chromium initially failed under macOS process isolation. Re-running with browser process access passed. Rust formatting, default and synthetic Clippy with warnings denied, one default test, ten tests with the synthetic feature (including the default test), Rustdoc, strict TypeScript and Node checks passed. Node/OpenSSL and Rust opened one another's synthetic records with an ephemeral test key over a local pipe. Node, Chromium, Firefox and WebKit exercised the TypeScript session with a local Rust child, two writes, authorized reads, wrong-record denial and disposal. The desktop contexts ran offline. No real bank, credential, service or physical device was involved.
+
+Verified context and ciphertext rejection, size limits, explicit migration, old generation retirement, failed migration preserving the original, in-flight policy revocation and an unavailable observer. Authorization after a provider call cannot replace a host transaction or revoke plaintext already released. See [integration notes](enterprise/README.md).
+
+BANK-06 and BANK-14. Internal review reproduced a retained write copy after the transport shadowed byteLength. Fixed by capturing typed-array intrinsics and tested byteLength and fill overrides. Gated the process-local provider behind the synthetic feature. Never reuse provider state across snapshots or forks. No external assessment.
+
+BANK-04, BANK-09 and BANK-10. Reviewed [provider boundaries](research/bank-providers.md), [record and stream formats](research/bank-formats.md) and [separate PQ integration decisions](research/bank-pq.md). BANK-08 needs an approved provider, sandbox, identity and custody policy. BANK-11 needs an authorized external assessment. Record serialization, file streaming and signatures require separate profile decisions. No claim of a regulated deployment.
+
+All 21 external crate identities and checksums are present in the existing root lock. Local `target/security-tools/bin/cargo-deny --manifest-path enterprise/records/Cargo.toml --config deny.toml --locked --offline check` passed using cached advisories with an unused Unicode license allowance warning. npm verification matched 19 installed packages. The [enterprise workflow](.github/workflows/enterprise.yml) parsed as YAML. Hosted execution awaits an authorized push. Verified the pinned RC3 archive and eight members against 45daaaa using reproduce_sdk.py --verify-only. The portable audit draft is now `4a68a4cdd4812d697163f5377773e44086ab6d66b9bf60583bfc40044050f2e5` with a null revision. Its scope excludes the enterprise module.
+
+## QA-22 · desktop diagnostic report interoperability
+
+Passed `PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers" npm_config_offline=true npm run test:diagnostic` on Chromium, Firefox and WebKit. Each engine covered seven scenarios and seven same-page retries. The Python CLI accepted 15 successful downloads and rejected 27 negative downloads for the expected reason across all three engines. No SDK fetch or worker started after the injected entropy failure. A nonresponding worker failed its check. Both scenarios recovered on retry. Only desktop test results are included. Physical runs remain deferred.
+
+All ten `python3 -B scripts/test_diagnostic.py` tests passed. Read-only staging matched the unchanged RC3 ZIP digest. The local draft from `python3 -B scripts/audit_inventory.py` is `99e7b07fa00b0cea3923e4bf92519a927235a2c7227f16362ea12fbea1f9eb37` with an unverified revision.
+
+## REL-22 · local candidate replay
+
+Passed [the replay](docs/reproducibility.md#replay-a-prepared-local-candidate) with `python3 -B scripts/replay.py` after allowing loopback for the installed package tests. The first run stopped on the blocked local listener. The second verified 19 installed npm packages, 950 files, six executable links, 80 cached ACVP cases, the archive, attribution, SBOMs, crypto inventory and diagnostic ZIP. Isolated core, all-feature workspace, installed Vite consumers, Node workers, lifecycle, native peer exchanges, Chromium, Firefox, WebKit and all 15 desktop diagnostic scenarios passed. The pinned archive and five evidence digests matched before and after the replay. Cargo and npm used offline resolution. No network isolation or physical device result inferred.
+
+All 63 tests in `python3 -B -m unittest discover -s scripts` passed. The workflow adds replay unit tests and a read-only diagnostic check. Hosted execution remains pending a future authorized revision. The local draft from `python3 -B scripts/audit_inventory.py` has SHA-256 `476a84f4fbd091be510b572e2fd0e5caa297d152a6485de8c66b4d066f85160f` with an unverified revision. The archived 45daaaa inventory remains unchanged.
+
+## VAULT-07 · unsigned checks and single-scene configuration
+
+Physical device runs are deferred at the owner's request. The previous generated Info.plist advertised multiple simultaneous scenes despite view-local request ownership. The new final bundle check rejected the old build. Set an explicit single-scene manifest, included it in worksheet fingerprints and regenerated the project. Run `sh pilots/ios/check.sh` for the whole local gate. The host lifecycle and 86 mutation cases, four worksheet tests and both unsigned Xcode builds passed. Final property lists matched their respective device and simulator platforms, iPhone-only family, iOS 17 minimum, purpose and single scene. Xcode noted missing runtime versions for generic placeholders. No physical device or simulator was launched. No claim of biometric success.
+
+## QA-21 · SDK frame boundaries
+
+Passed `CARGO_NET_OFFLINE=true npm run test:kem` and `PLAYWRIGHT_BROWSERS_PATH="$PWD/target/browsers" CARGO_NET_OFFLINE=true npm_config_offline=true npm run test:browsers` on Node 24.22.0, Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 including two module workers per browser. The scoped checks rejected all 1,184 public key and 1,088 ciphertext prefixes plus four malformed views per input without entering the callback. Verified subsequent agreement with nonzero offsets and unchanged framing bytes. The manual public key sweep rejected every prefix before requesting entropy. The 80 WASM vectors and native interoperability passed. Node marked Web Crypto ML-KEM experimental. Tests changed locally after CI-07. The SDK package remains unchanged.
+
+## VAULT-06 · local physical test worksheet
+
+The current commit excludes the untracked pilot. The [worksheet](pilots/ios/README.md#private-worksheet) fingerprints five selected files so a tester can compare local inputs after a physical run. Generate a fresh sheet after configuring signing. The unsigned dry run matched the local files with all 16 rows untested. No physical evidence collected. Four tests passed with `python3 -B pilots/ios/test_worksheet.py` covering separate private reports, preservation of notes, input drift, extra sources and links. The comparison does not authenticate a device, report or binary. VAULT-04 remains open.
+
+## VAULT-05 · background transitions and Swift cancellation
+
+The app now suppresses an outstanding result when backgrounded even if the request has already committed. The UI keeps its single slot until completion. A cancelled Swift task invalidates its pending authorization. Submitted mutations remain irreversible at this boundary.
+
+Passed `sh pilots/ios/test.sh` with nine combinations of enrollment, verification and revocation against explicit cancellation, Swift task cancellation and deadline expiry. The fake store returned late and preserved its original state. Presentation tests covered committed success before backgrounding, a blocked second request, a stale duplicate completion and subsequent fresh success. Both unsigned [Xcode builds](pilots/ios/README.md#local-checks) passed again. The installed simctl help lists no biometric matching command. No physical or simulated biometric authorization is inferred. The earlier startup capture predates this change.
+
+## VAULT-04 · private FacePilot
+
+Owner approved the [isolated native iPhone pilot](pilots/ios/README.md) with synthetic data and no automatic recovery. No SDK changes. Xcode 27.3 built unsigned Debug targets for iPhone and simulator with Swift 6 warnings treated as errors. Both built plists declare iPhone only, iOS 17 minimum and a Face ID purpose. App Intents metadata extraction was skipped. The iOS 27.1 runtime did not support the requested simulated iPhone 15 Pro. The first custom simulator directory failed to boot. A fresh short temporary path worked for iPhone 16 Pro on iOS 27.0. Installed, launched, inspected the Spanish initial screen and shut down the simulator. No physical authentication or device support inferred.
+
+Run `sh pilots/ios/test.sh` for the fake store checks. Verified enrollment, duplicates, denied and unavailable results, synthetic missing item after invalidation, storage failure, all 86 single-byte mutations, cancellation and expiry with late reads, duplicate requests, revocation and explicit creation of an independent record. Real ACL behavior, re-enrollment, lockout, prompt reuse, device loss, timeout and restart after revocation need separate physical evidence. Follow the dedicated-device restrictions in the pilot guide. No permission to change personal device settings or sign on behalf of the owner.
+
+## CI-07 · current main
+
+All six [hosted jobs](https://github.com/davidigza/quantumShield/actions/runs/50645652818) succeeded for 45daaaa. Confirmed web steps for schema 3 inventory, attribution and cryptographic inventory. See [revision evidence](security/audit/TEST_EVIDENCE.md#rc3-verification). The commit subject mentions RC4 while the pinned package remains RC3. No new release or version change inferred.
+
 
 ## QA-20 · test driver cleanup
 

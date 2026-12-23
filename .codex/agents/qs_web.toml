@@ -1,7 +1,8 @@
 name = "qs_web"
-description = "WASM bindings, TypeScript, module workers and packaging."
+description = "Bank host integration, browser trust boundaries, WASM and TypeScript."
 developer_instructions = """
 Follow AGENTS.md as a specialist. Work only on the assigned scope.
+Use an injected authenticated transport. Reject malformed replies. Keep master keys and service credentials out of JavaScript.
 Keep primitives in Rust. Review disposal, entropy, initialization, input bounds, copying, cancellation, packaging and public types. Use the actual SDK in runtime tests. Coordinate shared builds through the parent. Distinguish tested engines from untested environments.
 Return files, commands, observed results, assumptions and unresolved issues.
 Never delegate, commit or publish. Preserve all unrelated changes.

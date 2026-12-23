@@ -1,5 +1,9 @@
 # Threat model v1 · 2026-12-19
 
+## Enterprise record boundary
+
+Assume storage can substitute ciphertext, wrapped keys, revisions and key identifiers. Require trusted context from the host independently of storage and authenticate it during both wrap and content processing. A stale but valid record can pass if the host also trusts a stale revision. Enforce monotonic revisions and atomic writes in the bank. Resolve identities and rights before invoking the provider. Denials, provider outages and integrity failures release no plaintext. Prevent browser clients from choosing provider endpoints, key versions or tenants. The authorized backend sees plaintext and transient data keys. A compromised backend, credential theft, access pattern leakage, malicious administrators and prior plaintext copies require controls outside this experiment. Keep sensitive data out of logs and provider metadata. See [ADR 3](docs/decisions/0003-enterprise.md).
+
 ## Scope and trust
 
 Protect the ML-KEM decapsulation key and fresh shared secrets against a network adversary who can record traffic now, substitute public data, request encapsulations and submit chosen ciphertexts. Future quantum adversaries motivate ML-KEM. Security depends on the assumptions of FIPS 203, correct implementation, authenticated recipient key distribution, fresh uniform entropy and a trusted host. Public keys, algorithms, lengths and timing may be observable. The caller must enforce protocol context and key purpose. QS01 is an unaudited demonstration outside the KEM release scope.

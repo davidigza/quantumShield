@@ -1,5 +1,7 @@
 /goal
 
+Prioriza en main el cifrado empresarial de datos con claves y credenciales controladas por cada organización. Sigue ADR 3 y las tareas BANK de BACKLOG.md. Valida Rust, los proveedores de prueba, el límite web y la interoperabilidad con datos sintéticos. Continúa por adaptadores KMS y HSM, ciclo de vida, archivos, streaming y firmas según sus requisitos. Conserva ML-KEM-768 RC3 y los cambios existentes. Aplaza las pruebas físicas y la mensajería. No uses credenciales reales, publiques, hagas commits o pushes, cambies permisos ni asumas decisiones del propietario. Respeta AGENTS.md.
+
 Desarrolla QuantumShield de manera autónoma hasta
 completar todos los hitos técnicamente alcanzables
 del ROADMAP.md dentro del presupuesto disponible.
@@ -38,8 +40,7 @@ P0. Errores críticos de seguridad y corrección.
 P1. Funcionalidades fundamentales del producto.
 P2. Interoperabilidad y validación.
 P3. Arquitectura y mantenibilidad.
-P4. Rendimiento y consumo de memoria.
-P5. Experiencia de desarrollo y documentación.
+Incluye rendimiento, experiencia de desarrollo y documentación en P3.
 
 GESTIÓN DE BLOQUEOS
 

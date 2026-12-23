@@ -20,6 +20,14 @@ The script copies selected sources and manifests into two new temporary director
 
 The output at target/sdk-reproducibility.json contains tool versions and hashes. To recheck against existing evidence, add --verify-only. Run a full comparison again when build inputs, tools, environment or build scripts change. Only selected source/manifests and final files are compared by the quick check. A local manifest can be modified alongside an archive and is not an authenticated attestation.
 
+## Replay a prepared local candidate
+
+Run `python3 -B scripts/replay.py` from the repository root in an idle, trusted checkout. This reuses the existing private RC3 archive, two-build evidence, installed dependencies, cached Cargo and npm archives, [security inventories](../security/README.md), attribution report, built WASM modules, staged diagnostic directory and ZIP. Keep the four pinned ACVP JSON inputs in `target/acvp` and the Playwright browsers in `target/browsers` or set `PLAYWRIGHT_BROWSERS_PATH`. Use the same npm cache as the original installation.
+
+The runner requires offline Cargo and npm resolution and cached test vectors. Browser and package tests require local loopback. This is not a network sandbox. It runs the isolated core and all-feature workspace tests, installed consumer checks against the pinned archive, Node lifecycle, three browser engines, workers, independent peers and the desktop diagnostic suite. Cargo outputs, browser profiles, package test directories and caches may change. The archive and five evidence files must retain their digests. To check only the diagnostic directory and digest-named ZIP, run `python3 -B scripts/diagnostic.py dist/quantumshield-sdk-0.1.0-rc.3.tgz --check`.
+
+Stop on any error. Preserve conflicting evidence for investigation. A passing replay checks the prepared files. It cannot establish a fresh build, current advisory status, Git revision, physical device behavior or external assessment. Repeat full builds and release checks separately.
+
 ## Stable source locations
 
 The web build wrapper uses [rustc path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html) for Cargo registry source paths and checks the resulting WASM for known local path markers. Use Python 3.11 or later. Each full comparison now populates a fresh Cargo home using only the crates.io sparse registry configuration, selected index entries and checksum-verified archives from Cargo.lock. It requires the complete cache from cargo fetch --locked. The second build must unpack js-sys in the alternate location and reproduce all eight files and the tarball. The verifier replaces the prior report only after the requested checks succeed. The quick check reuses the saved evidence. This check covers known host paths and cannot prove that arbitrary private strings are absent.
@@ -64,6 +72,8 @@ With the reviewed wasm-bindgen 0.2.130 CLI on PATH, run `python3 -B scripts/test
 Run the diagnostic staging command above in a trusted, idle workspace. Use only the ZIP path and SHA-256 printed by a successful run. Its name contains the full digest. The ZIP uses sorted entries, fixed dates and permissions and no compression. It contains nine files, including the project license. Older version-named archives may remain on disk.
 
 The staging command checks target/diagnostic before writing. It reuses identical files and rejects conflicting contents, unexpected entries and links. If the diagnostic or SDK changes, stop any local server, review the existing directory and move it intact to a private location outside the served tree before staging again. Preserve any conflicting ZIP for review. Avoid concurrent writers. The checks assume trusted local filesystem access. They do not authenticate the deployment server.
+
+After staging, `npm run test:diagnostic` uses intercepted desktop browser requests and passes each downloaded JSON file to the Python report validator. It reads the local candidate from `dist` by default. CI supplies the archive path through `SDK_ARCHIVE`. The archive digest must match staged metadata. Cases include missing entropy, a silent worker, recovery in the same page and changed build metadata. Test reports are synthetic and do not establish device support.
 
 ## Reviewed binding generator
 

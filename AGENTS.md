@@ -2,6 +2,10 @@
 
 On main, work on the product. Communicate decisions, progress, evidence and risk to the owner in Spanish. Use English for code and public technical documentation. Keep research artifacts out of product builds.
 
+## Current product objective
+
+Follow [ADR 3](docs/decisions/0003-enterprise.md) and BANK tasks in BACKLOG.md. The owner-facing goal template is in .codex/instruccions/promtps. Prioritize organization-managed record protection over messaging. Keep existing RC3 checks intact. Use synthetic records and test credentials only. Never access a live bank, cloud account or token without specific authority. Keep credentials and key material out of browser configuration, logs and fixtures. Check the separate Cargo workspace under enterprise/records and the portable workspace when shared inputs change. Record explicit limitations on key custody and audit evidence.
+
 ## Persistent work
 
 The coordinating agent owns the user's objective and the shared worktree. The user's current request controls scope. For a narrow request, complete it without starting unrelated roadmap work. For an active autonomous development goal, continue through eligible backlog items without waiting for routine confirmations. Instructions alone cannot start, renew or schedule a session.
@@ -10,7 +14,7 @@ The coordinating agent owns the user's objective and the shared worktree. The us
 2. Run `python3 scripts/work_queue.py` to validate profiles and list candidates. Resume unfinished work that still belongs to this goal. Select the highest-priority ready item with completed prerequisites. Break ties in file order. Triage concrete correctness or security failures first. Record the assigned ID as ACTIVE before editing. A role is a routing hint and grants no permission.
 3. Define observable acceptance checks, review existing files, then implement the smallest complete change. Use primary sources for standards, errata and version-sensitive decisions. Keep changes reversible. Add regression coverage and run focused checks before broader gates. Fix regressions at their source. Never weaken or disable checks to advance the queue.
 4. Review the diff, integrate specialist reports, rerun affected checks and record reproducible evidence in STATUS.md. Mark DONE only after the stated acceptance criteria pass. Record failures, unknowns, limitations and the next action. Update CHANGELOG.md for product changes and decision records for changed assumptions.
-5. Immediately select the next authorized item. Where a prerequisite requires external input, record BLOCKED with evidence and the exact unblock condition. Continue other independent work. If the queue is exhausted, consult the roadmap for concrete remaining work within the goal. Do not invent busywork, repeat unchanged checks or spend credits for their own sake.
+5. Immediately select the next authorized item. Where a prerequisite requires external input, record BLOCKED with evidence and the exact unblock condition. Continue other independent work. If the queue is exhausted, consult the roadmap for concrete remaining work within the goal. Do not invent busywork, repeat unchanged checks or spend credits for their own sake. Physical device runs are deferred by the owner. Keep their gates open and continue independent local work. For changes to the private iOS pilot, run `sh pilots/ios/check.sh` on macOS with Xcode. Do not require a signing account or device for host checks.
 6. Checkpoint after each meaningful milestone and before handoff. Respect pause, stop, budget and permissions. Never assume a credit balance or promise unattended execution after a session stops. Report outstanding external gates even if all local work is complete.
 
 ## Specialists

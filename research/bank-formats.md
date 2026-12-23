@@ -1,0 +1,20 @@
+# BANK-09 · record and file format decision
+
+Reviewed 2026-12-21 against [ADR 3](../docs/decisions/0003-enterprise.md). Prioritize a bounded record interoperability trial. Defer file encryption until a maintained implementation, second peer and atomic storage integration have passed qualification. This comparison selects no public format or cryptographic upgrade.
+
+## Records
+
+[COSE_Encrypt0, RFC 9052 §§5.2–5.3](https://www.rfc-editor.org/rfc/rfc9052.html#section-5.2) with [A256GCM, RFC 9053 §4.1](https://www.rfc-editor.org/rfc/rfc9053.html#section-4.1) is a candidate for a single record with an externally managed data key. Encrypt0 has no recipient list or KMS envelope format. The authenticated structure incorporates protected headers and external AAD. Headers remain visible. Treat unprotected fields as untrusted. Require one allowed profile, strict header handling, bounded CBOR decoding, no trailing data and independently supplied expected context. Keep the [experimental limits](../enterprise/records/src/lib.rs) of 1–1,048,576 plaintext bytes and 1–4,096 wrapped bytes, with a separate encoded-size cap before parsing.
+
+The current typed record authenticates the wrapped bytes and context. COSE uses different authenticated bytes. Serializing the current fields into CBOR cannot establish interoperability. Require a reviewed mapping of provider metadata, wrapped key and context plus pinned native Rust and independent peer vectors. No Rust or browser COSE provider has been qualified. RFC Editor errata pages were unavailable during this review. Recheck both before adoption.
+
+## Files
+
+* [Tink AES-GCM-HKDF Streaming](https://developers.google.com/tink/streaming-aead/aes_gcm_hkdf_streaming) specifies a visible header, configured segment size, associated data in derivation, a segment index and a final-segment indicator. It allows up to 2³² segments. Require a smaller operational ceiling. A valid prefix or successful random read cannot establish complete delivery. Require final authentication and distinguish EOF from a failed read. The [language matrix](https://developers.google.com/tink/supported-key-types) supports evaluating a Go or Java peer. It does not establish a supported Rust or browser implementation. Prefer this candidate for an AES-based backend trial only if a suitable maintained Rust path is found.
+* [libsodium secretstream](https://doc.libsodium.org/secret-key_cryptography/secretstream) uses XChaCha20-Poly1305, a public header and ordered messages with optional additional data. Require a verified TAG_FINAL, reject early EOF and bytes after finalization. Specify bounded framing because the caller supplies message boundaries. This changes the AES profile and requires explicit policy review. The [upstream WebAssembly wrapper](https://github.com/jedisct1/libsodium.js) illustrates browser support. No Rust binding or independent peer was verified. Keep keys out of browser code even where a wrapper exists.
+
+## Migration and acceptance
+
+Both stream choices expose length information. Keep filenames, personal data and banking identifiers out of exposed metadata. Verify expected tenant, object, purpose and revision through host policy. Stage authenticated chunks in protected temporary storage and publish only after final validation and an atomic revision check. Bound bytes, segments, allocations and staging space. Abort on cancellation, storage failure or provider denial. Test truncation at boundaries and inside chunks, reordering, duplication, appended bytes, wrong metadata, timeout, empty input and restart cleanup.
+
+For migration require an explicitly authorized old reader, fresh independent data key and new revision, verified destination read and transactional switch. A KEK change that changes authenticated wrapped bytes requires content re-authentication. Never replace those bytes alone or silently retry another profile. Preserve rollback and retention controls and retire old access only after backup recovery verification. Keep QS01 and KEM secrets outside this migration.

@@ -37,7 +37,7 @@ def check_report(report, expected):
         raise ValueError("Diagnostic failed")
 
 
-def stage(candidate, report_path):
+def stage(candidate, report_path, *, check=False):
     evidence = json.loads(OUTPUT.read_text())
     verify(evidence, candidate, ROOT)
     metadata = json.loads((ROOT / "packages/sdk/package.json").read_text())
@@ -62,7 +62,7 @@ def stage(candidate, report_path):
             if sha256(data).hexdigest() != digest["files"][member]:
                 raise ValueError("Archive changed during staging")
             assets["sdk/" + name] = data
-    output, digest = write_bundle(ROOT / "target", assets)
+    output, digest = write_bundle(ROOT / "target", assets, check=check)
     print(output.relative_to(ROOT), digest)
 
 
@@ -96,7 +96,7 @@ def check_directory(directory, assets):
                                    if key.startswith(prefix)})
 
 
-def write_bundle(target, assets):
+def write_bundle(target, assets, *, check=False):
     # Asset names are fixed by stage(). The package version never enters a path.
     if target.is_symlink() or not target.is_dir():
         raise ValueError("Unsafe target directory")
@@ -117,6 +117,8 @@ def write_bundle(target, assets):
     have_zip = existing_file(output, payload)
     if reuse and have_zip:
         return output, digest
+    if check:
+        raise ValueError("Missing staged diagnostic directory or ZIP")
     with TemporaryDirectory(dir=target) as tmp:
         if not reuse:
             fresh = Path(tmp) / "diagnostic"
@@ -136,6 +138,8 @@ def write_bundle(target, assets):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--report", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--report", type=Path)
+    mode.add_argument("--check", action="store_true", help="Compare existing staging without writing")
     args = parser.parse_args()
-    stage(args.candidate, args.report)
+    stage(args.candidate, args.report, check=args.check)

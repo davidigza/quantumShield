@@ -2,6 +2,10 @@
 
 QuantumShield first-party code is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies and external fixtures retain their own terms. See [private security reporting](SECURITY.md).
 
+The primary development track is [enterprise record protection](enterprise/README.md) with organization-managed keys and a trusted native backend. It is an isolated experiment for synthetic data. The authenticated web client contract, provider policy and experimental record format are separate from the KEM SDK.
+
+## Existing KEM SDK
+
 Experimental ML-KEM-768 for Rust, WebAssembly and TypeScript. This component establishes a shared secret. It does not encrypt a file, authenticate a sender or confirm that a ciphertext was valid. Use synthetic data only. No production release, external audit or certification exists.
 
 [Status and test evidence](STATUS.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Provider review](research/providers.md) · [Dependency checks](security/README.md) · [Reproducibility](docs/reproducibility.md) · [Migration](CHANGELOG.md)
@@ -40,6 +44,8 @@ npm test
 ```
 
 The browser suite uses local pipes, a temporary loopback HTTP server, the test-only ACVP build and ephemeral test secrets. Run on a trusted host. The last command checks the separate QS01 demo in Chrome. See the [RC3 measurements](benchmarks/rc3.md) and [historical baselines](benchmarks/README.md).
+
+For an already prepared RC3 checkout, [replay the local candidate checks](docs/reproducibility.md#replay-a-prepared-local-candidate) with `python3 -B scripts/replay.py`.
 
 ## Native integration
 

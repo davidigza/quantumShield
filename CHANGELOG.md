@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased · enterprise experiment
+
+* Record SQLite and observed desktop engine versions in private review evidence. Compare all three engines with locked Playwright metadata.
+* Recheck web deadlines and session disposal after decoding replies. Discard expired read copies and treat interrupted write acknowledgements as uncertain.
+* Support bank-issued KMS clients per operation. Reject expired or superseded workload leases without automatically resubmitting calls.
+* Check borrowed record column lengths before copying and reject malformed reads before acquiring host permits.
+* Exercise one SQLite operation namespace for writes and rotations, including duplicate rollback and backup recovery.
+* Add native tracked rotation receipts with read-only confirmation of the original and destination contexts after a lost acknowledgement.
+* Test SQLite rotation across same-revision substitutions, interrupted writes and lost acknowledgements.
+* Change the experimental Rust `Change::rotate` API to require a `RotationStore` and return a single-use `Rotation`. Adapters must verify the exact committed source again during commit.
+* Add exact committed-record checks to the private native read interface and synthetic web host. Exercise rollback, competing backup histories and retired identities with SQLite.
+* Cancel pending web operations on disposal or deadline. Clear temporary write copies even if the transport never responds. Submitted writes remain indeterminate until reconciled.
+* Add optional tracked writes and authorized receipt lookup to the private Rust and TypeScript experiments. An uncertain submission can be checked without resending record data.
+* Add current-record reads with host authorization before key access and a second permit held through synchronous plaintext delivery.
+* Recheck authorization after audit acknowledgement in the private record guard. Suppress successful key operations if the bank has revoked the session while recording the event.
+* Add an optional native adapter that binds a bank-supplied authenticated key service client to a tenant, logical generation and resource.
+* Verify the isolated Rust dependency inventory and installed files before compilation in the enterprise checks.
+* Add conditional preparation in Rust to compare a requested revision against trusted state before key operations.
+* Change the private web experiment to return bytes and revision together. Writes require an explicit creation or revision precondition.
+* Distinguish conflicts, known aborts and indeterminate writes in the private TypeScript client. Lost acknowledgements require reconciliation.
+* Add single-use native writes and rotations with explicit host transaction outcomes.
+* Introduce a private native Rust record library with an externally supplied key provider, authenticated context, fresh data keys, explicit rotation and an opt-in synthetic provider.
+* Add a standalone TypeScript host client, Rust and Node interoperability, synthetic desktop browser checks and separate CI. Existing SDK version, archive and public API remain unchanged.
+
 ## Private SDK 0.1.0-rc.3
 
 * Remove the WASM name section from the default SDK to eliminate the observed difference across build hosts. Debug traces may show numeric identifiers. The public API, KEM wire format, demo and separate vector harness are unchanged.

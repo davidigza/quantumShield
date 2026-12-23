@@ -26,6 +26,11 @@ export function check(kem, vectors) {
       }
     });
     try {
+      // A malformed frame must fail before asking the host for randomness.
+      for (let n = 0; n < pk.length; n++) {
+        fails(() => kem.encapsulate(pk.subarray(0, n)), '1184');
+      }
+      require(attempts === 0);
       fails(() => kem.generateKeyPair(), 'Entropy unavailable');
       require(attempts > 0);
       const before = attempts;
@@ -78,6 +83,7 @@ export function check(kem, vectors) {
 }
 
 export async function lifecycle(kem) {
+  await scopedFrames(kem);
   await sharedKeySchedules(kem);
   function require(ok) { if (!ok) throw Error('Lifecycle invariant failed'); }
   function fails(callback, pattern) {
@@ -252,4 +258,58 @@ async function sharedKeySchedules(kem) {
       }
     }
   }
+}
+
+
+// Match the native truncation sweep on scoped, nonzero-offset SDK inputs.
+async function scopedFrames(kem) {
+  function frame(bytes) {
+    const storage = new Uint8Array(bytes.length + 7).fill(0xa5);
+    storage.set(bytes, 3);
+    const original = storage.slice();
+    return {
+      view: storage.subarray(3, 3 + bytes.length),
+      check() {
+        if (storage.byteLength !== original.byteLength ||
+            !original.every((byte, i) => byte === storage[i])) {
+          throw Error('SDK changed a caller-owned frame');
+        }
+      }
+    };
+  }
+  async function rejectMalformed(view, size, operation) {
+    let calls = 0;
+    const unexpected = () => { calls++; };
+    async function reject(input) {
+      try {
+        await operation(input, unexpected);
+      } catch (error) {
+        if (error instanceof TypeError && error.message.includes(String(size)) && calls === 0) return;
+        throw Error('Unexpected malformed frame handling');
+      }
+      throw Error('Malformed frame accepted');
+    }
+    for (let end = 0; end < size; end++) await reject(view.subarray(0, end));
+    await reject(new Uint8Array(view.buffer, view.byteOffset, size + 1));
+    await reject(new DataView(view.buffer, view.byteOffset, size));
+    await reject(new Uint8ClampedArray(view.buffer, view.byteOffset, size));
+    const detached = view.slice();
+    structuredClone(detached, {transfer: [detached.buffer]});
+    await reject(detached);
+  }
+  await kem.withKeyPair(async key => {
+    const pk = frame(key.publicKey());
+    await rejectMalformed(pk.view, 1184, (bytes, use) => kem.withEncapsulation(bytes, use));
+    await kem.withEncapsulation(pk.view, async ({ciphertext, sharedSecret}) => {
+      const ct = frame(ciphertext);
+      await rejectMalformed(ct.view, 1088, (bytes, use) => key.withDecapsulation(bytes, use));
+      await key.withDecapsulation(ct.view, secret => {
+        if (secret.length !== 32 || !secret.every((byte, i) => byte === sharedSecret[i])) {
+          throw Error('Exchange failed after malformed frames');
+        }
+      });
+      ct.check();
+    });
+    pk.check();
+  });
 }

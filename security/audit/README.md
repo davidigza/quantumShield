@@ -9,6 +9,10 @@
 
 The candidate exercises the raw key establishment API. The mobile diagnostic is a separate test client. Include its handling of SDK inputs, failures, worker communication and report fields in integration review. The mobile report is self-reported evidence and contains no device attestation.
 
+## Enterprise experiment
+
+The [enterprise assessment brief](RECORDS.md) covers the separate record library, bank integration boundaries and local rehearsal. Its evidence is independent of the RC3 inventory.
+
 ## Private digest inventory
 
 After [building and verifying RC3](../../docs/reproducibility.md), prepare a local draft in a trusted, idle workspace. Preserve any previous evidence before regenerating inputs.

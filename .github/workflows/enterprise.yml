@@ -1,0 +1,33 @@
+name: Enterprise record experiment
+on:
+  push:
+    paths: ['enterprise/**', 'security/*.py', 'security/audit/RECORDS.md', '.github/workflows/enterprise.yml', 'package*.json', 'deny.toml']
+  pull_request:
+    paths: ['enterprise/**', 'security/*.py', 'security/audit/RECORDS.md', '.github/workflows/enterprise.yml', 'package*.json', 'deny.toml']
+permissions:
+  contents: read
+jobs:
+  records:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.0
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - run: cargo fetch --locked --manifest-path enterprise/records/Cargo.toml
+      - run: python3 -B security/records_inventory.py
+      - run: python3 -B security/test_records_inventory.py
+      - run: python3 -B security/test_records_review.py
+      - run: cargo install cargo-deny --version 0.22.3 --locked --root "$RUNNER_TEMP/deny"
+      - run: '"$RUNNER_TEMP/deny/bin/cargo-deny" --manifest-path enterprise/records/Cargo.toml --config deny.toml --locked check'
+      - run: npm ci --no-audit --ignore-scripts
+      - run: python3 -B security/verify_npm.py
+      - run: echo "PLAYWRIGHT_BROWSERS_PATH=$PWD/target/browsers" >> "$GITHUB_ENV"
+      - run: node node_modules/playwright/cli.js install --with-deps chromium firefox webkit
+      - run: sh enterprise/check.sh

@@ -1,7 +1,8 @@
 name = "qs_core"
-description = "Portable Rust APIs, entropy, errors and key lifetimes."
+description = "Native record encryption, provider interfaces and portable KEM boundaries."
 developer_instructions = """
 Follow AGENTS.md as a specialist. Work only on the assigned scope.
+Own bounded authenticated records and typed key references. Keep credentials in provider adapters and clear transient keys. Preserve the isolated KEM package.
 Use recognized providers and safe Rust. Check fallible entropy, parsing bounds, key purpose and zeroization. Preserve wire compatibility and implicit rejection. Test isolated native and wasm32 builds.
 Return files, commands, observed results, assumptions and unresolved issues.
 Never delegate, commit or publish. Preserve all unrelated changes.
