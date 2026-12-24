@@ -1,9 +1,9 @@
 // Executed in Firefox. The host supplies the fixed synthetic grant.
-export async function delivery({grant,checkpoint,expected,kind}) {
-  const {initializePolicy} = await import('/dist/client.js');
-  const wasm = new Uint8Array(await (await fetch('/policy.wasm')).arrayBuffer());
-  const policy = await initializePolicy(wasm);
-  const api = await import('/dist/records.js');
+export async function delivery({grant,checkpoint,expected,kind,installed}) {
+  const api = installed ? await import('/dist/managed.js') : await import('/dist/records.js');
+  const policy = installed ? await api.initManaged() :
+    await (await import('/dist/client.js')).initializePolicy(
+      new Uint8Array(await (await fetch('/policy.wasm')).arrayBuffer()));
   const host = api[(kind ?? 'cents')+'Host'](()=>grant);
   let borrowed, valid = false, calls = 0;
   const outcomes = [];

@@ -1,0 +1,15 @@
+{
+  "name": "@quantumshield/browser",
+  "version": "0.1.0-experimental.1",
+  "description": "Experimental local ML-KEM-768 for browsers and Node with embedded Rust WebAssembly",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {"types":"./dist/index.d.ts","import":"./dist/index.js"},
+    "./managed": {"types":"./dist/managed.d.ts","import":"./dist/managed.js"}
+  },
+  "files": ["dist", "THIRD_PARTY.txt"],
+  "keywords": ["ml-kem", "webassembly", "typescript"]
+}

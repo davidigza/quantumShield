@@ -30,6 +30,13 @@ try {
   const grant = {scope:({text:'4',json:'5',bytes:'6'}[kind]??'0')+'123456789abcdef0123456789abcdef',sequence:1n,revision:1n};
   const assets = new Map([['/dist/records.js','dist/records.js'],['/dist/cents.js','dist/cents.js'],['/dist/client.js','dist/client.js'],
     ['/target/web/policy.js','target/web/policy.js'],['/policy.wasm','target/web/policy_bg.wasm']]);
+  const installed = process.env.QS_INSTALLED_BROWSER;
+  if (installed) {
+    assets.clear();
+    for (const name of ['managed','client','policy','records','verify','embedded-policy']) {
+      assets.set('/dist/'+name+'.js',resolve(installed,'dist',name+'.js'));
+    }
+  }
   for (const profile of ['profile','clean']) {
     const context = await firefox.launchPersistentContext(resolve(home,profile),{
       env,ignoreHTTPSErrors:false,serviceWorkers:'block',
@@ -200,7 +207,7 @@ try {
             assert.equal(store.checkpoint(grant.scope).lastSequence,0n);
             const statuses = [];
             page.on('response',r=>{ if (r.url()===origin+'read') statuses.push(r.status()); });
-            const [result,sent] = await Promise.all([page.evaluate(delivery,{grant,checkpoint,expected,kind}),
+            const [result,sent] = await Promise.all([page.evaluate(delivery,{grant,checkpoint,expected,kind,installed:!!installed}),
               (async()=>[await serve(),await serve()])()]);
             assert.deepEqual(sent,[true,false]);
             assert.deepEqual(statuses,[200,403]);
